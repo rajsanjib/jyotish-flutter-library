@@ -856,14 +856,15 @@ class ShadbalaService {
 
     // Determine the effective weekday
     // In Vedic astrology, day changes at sunrise, not at midnight
+    final birthUtc = dateTime.toUtc();
     int weekday;
-    if (sunrise != null && dateTime.isBefore(sunrise)) {
+    if (sunrise != null && birthUtc.isBefore(sunrise)) {
       // Before sunrise - use previous day
-      final previousDay = dateTime.subtract(const Duration(days: 1));
+      final previousDay = localDate.subtract(const Duration(days: 1));
       weekday = previousDay.weekday;
     } else {
       // After sunrise - use current day
-      weekday = dateTime.weekday;
+      weekday = localDate.weekday;
     }
 
     final varaLord = switch (weekday) {
@@ -1138,6 +1139,7 @@ class ShadbalaService {
       chart.dateTime,
       sunriseSunset.$1!,
       sunriseSunset.$2!,
+      localDate: localDate,
     );
 
     return planet == horaLord ? 60.0 : 0.0;
@@ -1151,13 +1153,22 @@ class ShadbalaService {
   ///
   /// The sequence of lords follows the Chaldean order:
   /// Sun -> Venus -> Mercury -> Moon -> Saturn -> Jupiter -> Mars -> Sun...
-  Planet _getHoraLord(DateTime dateTime, DateTime sunrise, DateTime sunset) {
+  Planet _getHoraLord(
+    DateTime dateTime,
+    DateTime sunrise,
+    DateTime sunset, {
+    DateTime? localDate,
+  }) {
     // Determine if it's day or night
     final birthTime = dateTime.toUtc();
     final isDay = birthTime.isAfter(sunrise) && birthTime.isBefore(sunset);
 
-    // Get weekday (0 = Sunday, 1 = Monday, etc.)
-    final weekday = dateTime.weekday % 7;
+    // Get Vedic weekday (0 = Sunday, 1 = Monday, etc.; day changes at sunrise)
+    final effectiveLocal = localDate ?? dateTime;
+    final vedicDate = birthTime.isBefore(sunrise)
+        ? effectiveLocal.subtract(const Duration(days: 1))
+        : effectiveLocal;
+    final weekday = vedicDate.weekday % 7;
 
     // Hora lords sequence: Sun, Venus, Mercury, Moon, Saturn, Jupiter, Mars
     const horaSequence = [

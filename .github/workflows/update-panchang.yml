@@ -9,9 +9,21 @@ on:
 permissions:
   contents: write
 
+# Scheduled and manual runs must never publish at the same time.
+concurrency:
+  group: update-panchang-site
+  cancel-in-progress: false
+
+env:
+  # Dedicated branch that only holds the generated site.
+  # Never point this at the default branch: on a fork, commits to `main`
+  # become commits on every open PR whose head is `main`.
+  SITE_BRANCH: site-data
+
 jobs:
   update-panchang:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -41,12 +53,48 @@ jobs:
       - name: Generate Multi-City Panchang JSON
         run: flutter test tool/generate_panchang_site.dart
 
-      - name: Commit updated Panchang data
+      # The generated site is committed to SITE_BRANCH, not to the branch that
+      # triggered the run, so the job can never add commits to an open PR.
+      #
+      # One-time repository setup to keep the live site updating:
+      #   Settings -> Pages -> Build and deployment
+      #   Source: "Deploy from a branch"
+      #   Branch: site-data    Folder: /docs
+      - name: Publish generated site to dedicated branch
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data/cities.json docs/data/cities
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(site): update daily multi-city Panchang data"
-            git push
+
+          # Keep a copy of the freshly generated site before switching branches.
+          rm -rf "$RUNNER_TEMP/site"
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R docs/. "$RUNNER_TEMP/site/"
+
+          # Drop the generated changes from this worktree so the branch switch
+          # is clean. Everything needed is already snapshotted above.
+          git reset --hard HEAD
+          git clean -fd docs
+
+          if git ls-remote --exit-code --heads origin "$SITE_BRANCH" > /dev/null 2>&1; then
+            git fetch origin "$SITE_BRANCH"
+            git checkout -B "$SITE_BRANCH" "origin/$SITE_BRANCH"
+          else
+            # First run: create a branch that contains only the generated site.
+            git checkout --orphan "$SITE_BRANCH"
+            git rm -rf . > /dev/null
           fi
+
+          rm -rf docs
+          mkdir -p docs
+          cp -R "$RUNNER_TEMP/site/." docs/
+          git add --all docs
+
+          if git diff --cached --quiet; then
+            echo "Panchang data unchanged; nothing to publish."
+            exit 0
+          fi
+
+          git commit -m "chore(site): update daily multi-city Panchang data"
+          git push origin "$SITE_BRANCH"

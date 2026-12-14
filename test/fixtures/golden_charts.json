@@ -326,13 +326,13 @@
         "savTotal": 337,
         "atmakaraka": "moon",
         "shadbalaTotal": {
-          "sun": 488.3,
-          "moon": 314.59,
+          "sun": 445.9,
+          "moon": 297.0,
           "mercury": 403.12,
-          "venus": 334.81,
-          "mars": 377.32,
-          "jupiter": 451.96,
-          "saturn": 375.35
+          "venus": 292.4,
+          "mars": 359.73,
+          "jupiter": 469.56,
+          "saturn": 477.75
         }
       }
     },
@@ -410,13 +410,13 @@
         "savTotal": 337,
         "atmakaraka": "meanNode",
         "shadbalaTotal": {
-          "sun": 371.49,
-          "moon": 334.69,
+          "sun": 361.3,
+          "moon": 404.89,
           "mercury": 403.61,
-          "venus": 366.85,
-          "mars": 471.83,
-          "jupiter": 488.64,
-          "saturn": 255.71
+          "venus": 356.66,
+          "mars": 422.02,
+          "jupiter": 478.45,
+          "saturn": 265.9
         }
       }
     }

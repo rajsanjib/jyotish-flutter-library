@@ -24,50 +24,61 @@ A production-ready Flutter library for advanced Vedic astrology calculations usi
 
 ## Advanced Vedic Features (Fork Additions)
 
-This fork significantly extends the original library with high-level astrological services:
+> [!NOTE]
+> **Re-verified 14 Dec 2026 against upstream [`rajsanjib/jyotish-flutter-library`](https://github.com/rajsanjib/jyotish-flutter-library) `main` @ `65640f2` (which merged fork PR #3 on 15 Mar 2026).** Many features previously listed here as fork additions are now part of upstream. The breakdown below separates upstream parity from what remains fork-only.
 
-### Chart Calculations
-- **🔮 Varga Charts**: Support for all 16 major divisional charts (D1 to D60) plus D249 (249 subdivisions) for ultra-precise micro-level analysis.
-- **⏳ Dasha Systems**: Vimshottari (120y), Yogini (36y), Ashtottari (108y), Kalachakra, Chara, and Narayana Dasha support.
+### Available in Upstream Today (merged from this fork in PR #3)
 
-### Panchanga & Time
-- **✨ Panchanga**: Tithi, Yoga, Karana, vara, and precise Sunrise/Sunset modules.
-- **📅 Masa & Samvatsara**: Lunar months (Amanta/Purnimanta) and 60-year Jupiter cycle.
+These remain part of this fork, but are no longer fork-exclusive:
 
-### Strength Analysis
-- **📊 Ashtakavarga**: Full BAV/SAV point system, Trikona Shodhana (reduction), and transit strength analysis.
-- **⚖️ Shadbala**: Complete 6-fold planetary strength calculation.
-- **🏠 Bhava Bala**: House strength analysis.
-- **🎡 Sudarshan Chakra**: Triple-perspective strength analysis from Lagna, Moon, and Sun.
+- **🔮 Varga Charts**: 20 divisional charts up to D60 (D1–D8, D9–D12, D16, D20, D24, D27, D30, D40, D45, D60), plus D150 (Nadi Amsa) and D249 (249 subdivisions).
+- **⏳ Dasha Systems**: Vimshottari (120y), Yogini (36y), Ashtottari (108y), Kalachakra, Chara, and Narayana Dasha.
+- **✨ Panchanga & Time**: Tithi, Yoga, Karana, Vara, and precise Sunrise/Sunset modules.
+- **📅 Masa & Samvatsara**: Lunar months (Amanta/Purnimanta), Adhika Masa detection, and the 60-year Jupiter cycle.
+- **📊 Ashtakavarga**: Full BAV/SAV point system, Trikona Shodhana (reduction), transit strength analysis, and Pinda calculations.
+- **⚖️ Strength Analysis**: Complete Shadbala (6-fold planetary strength), Bhava Bala, and Sudarshan Chakra (triple-perspective analysis from Lagna, Moon, and Sun).
+- **🤝 Special Systems**: Temporary/permanent planetary friendship; KP significators, Sub-Lord and Sub-Sub-Lord with KP ayanamsa; Sade Sati, Dhaiya and Panchak; Jaimini Atmakaraka, Karakamsa, Arudha Lagna, Upapada, Rashi Drishti, Chara/Narayana Dashas; Prashna Arudha (1–249), Sphutas and Gulika.
+- **⏰ Muhurta**: Hora, Choghadiya, Gowri Panchangam, and inauspicious periods (Rahukalam, Gulikalam, Yamagandam).
+- **📐 Vimsopaka Bala, 🔢 Nadi Astrology (150 nadis/sign), 👶 Progeny Analysis, 💑 Marriage Compatibility (Ashtakoota / 36 Guna)**: Also present upstream; this fork adds the refinements noted below.
 
-### Special Systems
-- **🤝 Planetary Friendship**: Logic for temporary (Tatkalika) and permanent (Naisargika) friendship status.
-- **🎯 KP System**: Significators, Sub-Lord, and Sub-Sub-Lord logic with precise KP-specific ayanamsa calculation.
-- **🪐 Special Transits**: Automated analysis for Sade Sati, Dhaiya, and Panchak.
-- **🧘 Jaimini Astrology**: Atmakaraka, Karakamsa, Arudha Lagna (AL), Upapada (UL), and Chara/Narayana Dashas.
-- **❓ Prashna (Horary)**: Arudha calculation (1-249), Sphutas, and Gulika.
+### Fork-Only Features & Refinements (not in upstream @ `65640f2`)
 
-### New Features (Latest)
-- **🌴 Tree-Shaking & Modular Imports**: Support for 9 micro-targeted barrel files (e.g. `core.dart`, `panchanga.dart`, `systems.dart`) allowing aggressive dead-code elimination and minimized bundle sizes in Flutter production builds.
-- **📐 House Strength (Vimsopaka Bala)**: Enhanced house strength with divisional chart integration.
-- **🔢 Nadi Astrology**: Nadi identification from planetary positions (150 Nadis per sign).
-- **👶 Progeny Analysis**: Child prediction based on 5th house, Jupiter, and D7 chart.
-- **💑 Marriage Compatibility**: Ashtakoota (36 Guna) matching with Manglik/Nadi/Bhakoot Dosha checks.
-- **🌑 Eclipse Prediction**: Forward prediction of solar and lunar eclipses, globally or locally visible, with contact timings and magnitude data.
-- **🧘 Natal & Raja Yogas (PyJHora Parity)**: Implementation of a comprehensive, high-precision yoga detection engine covering over 280+ standard solar, lunar, Nabhasa (Aasraya, Dala, Aakriti, Sankhya), and Raja/Vipareetha/Neecha-Bhanga yogas at par with PyJHora.
-- **⏰ Vedic Clocks**: Conversion of Gregorian time to Ghati, Vighati, Lipta, and Prana units since Sunrise, with interactive digital and CustomPainter-based analog Flutter clock widgets.
-- **⚡ FFI Caching**: Memory-bounded (max 5,000 items) in-memory caching for FFI calls (planetary positions, house systems, rise/set times) inside `EphemerisService` to prevent CPU bottlenecks. Exposes `clearCache()` facade API.
-- **🎨 Custom Chart Rendering**: Dynamic SVG vector generation (`toSVG()`) and CustomPainter canvas widgets for rendering North and South Indian style charts.
-- **🌐 Runtime Timezone Updates**: Allows dynamic loading of IANA timezone database files (.tzf) via `Jyotish.loadTimezoneDatabase(bytes)` at runtime.
-- **🌊 Lazy Dasha Streams**: Refactored Dasha calculations to support `streamVimshottariDasha` for memory-efficient streaming of micro-periods.
-- **📊 Ashtakavarga Reductions & Shodhya Pinda Corrections**: Fixed sign/planet multipliers (Rashi/Graha Gunakara) and occupant-only Graha Pinda calculations to conform with classical Parashari principles.
-- **⚖️ Vimshopaka Bala Corrections**: Updated dignity points in Vimshopaka strength calculation to align with the classical Parashari 20-point scale.
-- **🌅 Hindu Rising & Classical Parity Updates**: Added `hinduRising` (`bitDiscCenter | bitNoRefraction`) option to `getSunriseSunset` (defaulted to `true` across Panchanga, Hora, Choghadiya, Gowri, and Shadbala), aligned `getInauspiciousPeriods` Durmuhurtam to 1/15th-daytime *Muhurta Chintamani* / JHora windows, fixed Ashtottari group-span balance and Narayana 4-tier Jaimini strength, and updated Shadbala Dig Bala to use true Midheaven (`MC`/`IC`).
+#### Architecture, Performance & UI
+- **🌴 Tree-Shaking & Modular Imports**: 10 micro-targeted barrel files (`core.dart`, `panchanga.dart`, `systems.dart`, `strength.dart`, `transit.dart`, `muhurta.dart`, `analysis.dart`, `astronomy.dart`, `nadi.dart`, `widgets.dart`) for dead-code elimination and smaller production bundles. Upstream exports only `jyotish.dart`.
+- **⚡ FFI Caching**: Memory-bounded LRU cache (`EphemerisCache`, max 5,000 entries) for FFI calls (planetary positions, house systems, rise/set times) in `EphemerisService`, with a `clearCache()` facade API.
+- **🧵 Isolate-Safe Background Execution**: `JyotishCompute.run` maintains a persistent, queue-serialized worker isolate so heavy Swiss Ephemeris C-FFI calculations never race on global C state.
+- **🌐 Runtime Timezone Updates**: Load IANA `.tzf` timezone data at runtime via `Jyotish.loadTimezoneDatabase(bytes)`.
+- **🌊 Lazy Dasha Streams**: `streamVimshottariDasha` streams micro-periods memory-efficiently.
+- **🎨 Custom Chart Rendering**: Dynamic SVG generation (`toSVG()`) and `CustomPainter` widgets (`chart_renderer.dart`, `chart_svg_renderer.dart`) for North and South Indian style charts.
+- **⏰ Vedic Clocks**: Gregorian time to Ghati, Vighati, Lipta, and Prana since sunrise (`vedic_clock.dart`, `vedic_time.dart`), with digital and `CustomPainter` analog Flutter clock widgets.
 
-### Muhurta
-- **⏰ Hora**: Planetary hours calculations.
-- **🌅 Choghadiya**: 8 auspicious/inauspicious periods.
-- **⚠️ Inauspicious Periods**: Rahukalam, Gulikalam, Yamagandam.
+#### Chart Analysis & Predictive Modules
+- **🧘 Natal & Raja Yogas (PyJHora Parity)**: `YogaService.detectNatalYogas` evaluates 287 yogas covering solar, lunar, Nabhasa (Aasraya, Dala, Aakriti, Sankhya), Raja, Vipareetha, and Neecha-Bhanga categories. Upstream has no general yoga engine.
+- **🛡️ Comprehensive Dosha Analysis**: `DoshaService` (`calculateFullDoshaReport`) checks Kala Sarpa, Manglik (with B.V. Raman exceptions), Pitru, Guru-Chandala, Ganda Moola, Kalathra, Ghata, and Shrapit Doshas.
+- **⚔️ Graha Yuddha (Planetary War)**: `GrahaYuddhaService.checkGrahaYuddha` detects close planetary conjunction wars and determines the victor.
+- **🚫 Ghaat Chakra & Anukool Bindu**: `GhaatChakraService.calculate` identifies inauspicious (Ghaat) and favorable (Anukool) lunar-sign factors for transits and muhurta.
+- **📕 Lal Kitab**: `LalKitabService` provides house-sign analysis (`analyze`), `calculateLalKitabDasha`, `calculateLalKitabVarshaphal`, and Teva diagnostics.
+- **🔢 Numerology & 💎 Remedies**: `NumerologyService.calculate` and `RemediesService.calculate` (with `GemstoneRecommendation`).
+- **💑 Extended Compatibility Report**: `CompatibilityReport` provides a zero-dependency structure with all 8 Koota scores, Nadi/Bhakoot Dosha flags, and Manglik cancellation details.
+
+#### Astronomy, Special Points & Divisional Charts
+- **🌑 Eclipse Prediction (Extended)**: `EclipseService` predicts solar and lunar eclipses over date ranges, globally or locally visible, with contact timings and magnitude data. Upstream only exposes a single-date `getEclipseData` lookup.
+- **✨ Special Lagnas**: `SpecialLagnasService.calculateSpecialLagnas` computes Hora Lagna, Ghati Lagna, and Sree Lagna.
+- **🌘 Upagrahas (Sub-Planets)**: `UpagrahaService.calculateUpagrahas` computes the 5 Solar/Aprakasha points (Dhooma, Vyatipata, Parivesha, Indrachapa, Upaketu) and 6 time-based points (Gulika, Mandi, Kaala, Mrityu, Artha Prahara, Yamaghantaka).
+- **📜 Avakahada Chakra**: `AvakahadaService.calculateAvakahada` derives Pada, Varna, Vashya, Yoni, Gana, Nadi, Tatva, Paya, and naming syllables.
+- **📐 Configurable Varga Algorithms**: `VargaConfiguration` supports selectable calculation traditions for Hora (`parashara`, `labhaMandooka`, `kura`, `kashinatha`), Drekkana (`parashara`, `jagannatha`, `somanatha`, `parivritti`), Navamsha (`parashara`, `krishnaMishra`, `somanatha`, `nadamsa`), and Dashamsha (`parashara`, `behari`).
+- **🧮 Prastara Ashtakavarga**: `PrastaraResult` exposes the 8×12 binary bindu/rekha contribution grid per planet.
+
+#### Muhurta & Panchanga Extensions
+- **🎯 Muhurta Scoring**: `MuhurtaScoringService` (`calculateMuhurtaScore`, `scanMuhurtaSuitability`) evaluates and scans windows for electional suitability.
+- **🦅 Pancha Pakshi**: `PanchaPakshiService` identifies the birth bird (`getBirthBird`), builds diurnal/nocturnal 5-yama schedules (`calculateSchedule`), and queries `getCurrentActivity`.
+- **⏱️ Shubh Ghadi**: `ShubhGhadiService.evaluate` scores fine-grained auspiciousness windows.
+- **🗓️ Vratha & Sankranti Calendar**: `VrathaService` finds Sankrantis, Ekadashis, Pradoshams, Sankashti Chaturthis, Amavasyas, and Purnimas across date ranges.
+
+#### Classical Parity & Calculation Corrections
+- **📊 Ashtakavarga Pinda Corrections**: Corrected Rashi/Graha Gunakara multipliers and occupant-only Graha Pinda calculations per classical Parashari rules.
+- **⚖️ Vimshopaka Bala Corrections**: Corrected dignity points to the classical Parashari 20-point scale and adjusted varga weights (`D12 = 2`, `D30 = 1`, `D60 = 0`; total 20 vs. upstream 24).
+- **🌅 Hindu Rising & Classical Parity Updates**: Added `hinduRising` (`bitDiscCenter | bitNoRefraction`) to `getSunriseSunset`, used by default across Panchanga, Hora, Choghadiya, Gowri, Shadbala, Upagraha, Pancha Pakshi, and Vratha computations; aligned Durmuhurtam to 1/15th-daytime *Muhurta Chintamani*/JHora windows; fixed Ashtottari group-span balance and Narayana 4-tier Jaimini strength; Shadbala Dig Bala now uses true Midheaven (`MC`/`IC`). Upstream defines `bitHinduRising` but does not apply it by default.
 
 ## Usage
 
@@ -480,7 +491,7 @@ This library uses:
 
 For comprehensive usage examples and code samples for all features, see [USAGE.md](USAGE.md).
 
-This fork was created to bridge the gap between low-level astronomical calculations and high-level Vedic astrological analysis. The following modules were added entirely in this version:
+This fork was created to bridge the gap between low-level astronomical calculations and high-level Vedic astrological analysis. Since upstream PR #3 (15 Mar 2026), most core modules in this summary — the six dasha systems, Panchanga, Masa/Samvatsara, Shadbala, Bhava Bala, Ashtakavarga, KP, Jaimini, Prashna, vargas, Nadi, Progeny, Compatibility, and Muhurta — are also available upstream. See the re-verified status breakdown in [Advanced Vedic Features](#advanced-vedic-features-fork-additions) above. The fork-only additions are the yoga engine, extended eclipse service, Vedic clocks, FFI caching, chart rendering, runtime timezone loading, lazy dasha streams, modular barrel exports, and the classical-parity corrections.
 
 ### 1. Advanced Predictive Service
 - **Vimshottari Dasha**: Full 120-year cycle with 5 levels of depth (Mahadasha to Sukshma Dasha) and refined Rahu/Ketu lordship logic.

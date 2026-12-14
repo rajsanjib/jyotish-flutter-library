@@ -4154,4 +4154,49 @@ VedicChartView(
 )
 ```
 
+---
+
+### Pure-Dart Server Barrel & Ephemeris Provisioning (`package:jyotish/server.dart`)
+
+Import `package:jyotish/server.dart` in headless Dart servers (Dart Frog, Shelf, Serverpod) or CLI tools with zero `package:flutter/*` dependencies:
+
+```dart
+import 'package:jyotish/server.dart';
+
+final epheDir = await EphemerisLoader.ensureFromLoader(
+  targetDirectory: './ephe',
+  loadBytes: (name) => File('./assets/ephe/$name').readAsBytes(),
+);
+
+final jyotish = Jyotish();
+await jyotish.initialize(ephemerisPath: epheDir);
+```
+
+- `EphemerisLoader.hasStandardFiles(dir)` — verifies `seas_18.se1`, `semo_18.se1`, `sepl_18.se1`
+- `EphemerisLoader.ensureFromBytes(targetDirectory: ..., files: ...)` — writes `.se1` byte maps
+- `EphemerisLoader.ensureFromLoader(targetDirectory: ..., loadBytes: ...)` — async loader helper
+
+---
+
+### Unified Kundali Snapshot & Batch Panchanga Range
+
+- `Jyotish.calculateFullKundaliReport({required DateTime dateTime, required GeographicLocation location, String houseSystem = 'W', CalculationFlags? flags, List<DivisionalChartType> vargas = const [DivisionalChartType.d9, DivisionalChartType.d10]})` → `Future<FullKundaliReport>` with `.toJson()` bundling natal chart, vargas, Bhava Chalit, Panchanga, Shadbala, Ashtakavarga, Vimshottari Dasha, Yogas, Doshas, Upagrahas, and Special Lagnas.
+- `Jyotish.calculatePanchangaRange({required DateTime startDate, required int days, required GeographicLocation location, int hour = 6, int minute = 0})` → `Future<List<Panchanga>>` (also on `PanchangaService.getPanchangaRange`).
+
+---
+
+### Kakshya Transits & Pushkara Detection
+
+- `Jyotish.getKakshyaTransit({required VedicChart natalChart, required Planet transitPlanet, required double transitLongitude})` → `KakshyaTransitInfo` (`signIndex`, `kakshyaIndex` 0–7, `kakshyaLordName`, `hasBindu`, `startDegreeInSign`, `endDegreeInSign`, `signBindus`). Also on `AshtakavargaService.getKakshyaTransit`.
+- `Jyotish.getPushkaraInfo(double longitude, {double bhagaOrbDegrees = 1.0})` → `PushkaraInfo` (`isPushkaraNavamsha`, `isPushkaraBhaga`, `isPushkara`, `pushkaraBhagaDegree`). Also on `DivisionalChartService.getPushkaraInfo`.
+
+---
+
+### Dashakoota, Papashamya, Ayurdaya & Conditional Dashas
+
+- `CompatibilityService.calculateDashakoota(VedicChart boyChart, VedicChart girlChart)` → `DashakootaResult` (Dina, Gana, Mahendra, Stree Deergha, Yoni, Rashi, Rashyadhipati, Vashya, Rajju, Vedha, `matchedCount`, `rajjuDosha`, `vedhaDosha`, `isRecommended`).
+- `CompatibilityService.calculatePapashamya(VedicChart boyChart, VedicChart girlChart)` → `PapashamyaResult` (`boyPoints`, `girlPoints`, `difference`, `isBalanced`).
+- `AyurdayaService().calculate(VedicChart chart)` → `AyurdayaResult` (`pindayuYears`, `nisargayuYears`, `amsayuYears`, `averageYears`, `planetContributions`, `category`).
+- `DashaService().calculateConditionalDasha({required VedicChart natalChart, required ConditionalDashaType type, int levels = 2, double yearLength = 365.25})` → `DashaResult` supporting `ConditionalDashaType.shodashottari` (116y), `dwadashottari` (112y), `panchottari` (105y), `shatabdika` (100y), and `chaturashitiSama` (84y).
+
 

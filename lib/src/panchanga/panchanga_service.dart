@@ -1974,6 +1974,32 @@ class PanchangaService {
     // Waning Crescent: Tithi 914 (Krishna)
     return 'Waning Crescent';
   }
+
+  /// Calculates daily [Panchanga] snapshots across [days] starting at
+  /// [startDate] (default anchor: 06:00 local time on each day).
+  Future<List<Panchanga>> getPanchangaRange({
+    required DateTime startDate,
+    required int days,
+    required GeographicLocation location,
+    int hour = 6,
+    int minute = 0,
+  }) async {
+    if (days < 1) {
+      throw ArgumentError.value(days, 'days', 'Must be at least 1');
+    }
+    final results = <Panchanga>[];
+    for (var i = 0; i < days; i++) {
+      final day = DateTime(
+        startDate.year,
+        startDate.month,
+        startDate.day + i,
+        hour,
+        minute,
+      );
+      results.add(await calculatePanchanga(dateTime: day, location: location));
+    }
+    return results;
+  }
 }
 
 /// Represents Abhijit Muhurta timing.

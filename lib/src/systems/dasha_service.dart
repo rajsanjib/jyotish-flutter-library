@@ -1810,4 +1810,187 @@ class DashaService {
       return [2, 5, 8, 11].where((s) => s != signIdx).toList();
     }
   }
+
+  /// Calculates one of the 5 classical Parashari conditional Nakshatra Dashas
+  /// (`shodashottari` 116y, `dwadashottari` 112y, `panchottari` 105y,
+  /// `shatabdika` 100y, `chaturashitiSama` 84y).
+  DashaResult calculateConditionalDasha({
+    required VedicChart natalChart,
+    required ConditionalDashaType type,
+    int levels = 2,
+    double yearLength = 365.25,
+  }) {
+    final moonPos = natalChart.planets[Planet.moon]?.position;
+    if (moonPos == null) {
+      throw StateError('Moon position not found in chart');
+    }
+    final moonLon = moonPos.longitude;
+    const nakWidth = 360.0 / 27.0;
+    final nakIndex = (moonLon / nakWidth).floor() % 27;
+    final pada = ((moonLon % nakWidth) / (nakWidth / 4.0)).floor() + 1;
+    final remainingFraction = (nakWidth - (moonLon % nakWidth)) / nakWidth;
+
+    final spec = _conditionalSpecs[type]!;
+    final lords = spec.lords;
+    final years = spec.years;
+    final count = lords.length;
+    final offset = (nakIndex - spec.startNakshatra + 27) % 27;
+    final startIdx = offset % count;
+
+    final firstYears = years[startIdx];
+    final balanceDays = firstYears * remainingFraction * yearLength;
+    final mahadashas = <DashaPeriod>[];
+    var currentStart = natalChart.dateTime;
+
+    for (var i = 0; i < count; i++) {
+      final idx = (startIdx + i) % count;
+      final lord = lords[idx];
+      final periodDays = i == 0 ? balanceDays : years[idx] * yearLength;
+      final duration = Duration(milliseconds: (periodDays * 86400000).round());
+      final endDate = currentStart.add(duration);
+
+      final subPeriods = <DashaPeriod>[];
+      if (levels > 1) {
+        final totalCycle = spec.totalYears.toDouble();
+        var subStart = currentStart;
+        for (var j = 0; j < count; j++) {
+          final subIdx = (idx + j) % count;
+          final subDays = periodDays * (years[subIdx] / totalCycle);
+          final subDur = Duration(milliseconds: (subDays * 86400000).round());
+          final subEnd = subStart.add(subDur);
+          subPeriods.add(
+            DashaPeriod(
+              lord: lords[subIdx],
+              startDate: subStart,
+              endDate: subEnd,
+              duration: subDur,
+              level: 1,
+            ),
+          );
+          subStart = subEnd;
+        }
+      }
+
+      mahadashas.add(
+        DashaPeriod(
+          lord: lord,
+          startDate: currentStart,
+          endDate: endDate,
+          duration: duration,
+          level: 0,
+          subPeriods: subPeriods,
+        ),
+      );
+      currentStart = endDate;
+    }
+
+    return DashaResult(
+      type: DashaType.vimshottari,
+      birthDateTime: natalChart.dateTime,
+      moonLongitude: moonLon,
+      birthNakshatra: _nakshatraNames[nakIndex],
+      birthPada: pada,
+      balanceOfFirstDasha: balanceDays,
+      allMahadashas: mahadashas,
+    );
+  }
+
+  static const _conditionalSpecs =
+      <ConditionalDashaType, _ConditionalDashaSpec>{
+        ConditionalDashaType.shodashottari: _ConditionalDashaSpec(
+          totalYears: 116,
+          startNakshatra: 7, // Pushya
+          lords: [
+            Planet.sun,
+            Planet.mars,
+            Planet.jupiter,
+            Planet.saturn,
+            Planet.ketu,
+            Planet.moon,
+            Planet.mercury,
+            Planet.venus,
+          ],
+          years: [11, 12, 13, 14, 15, 16, 17, 18],
+        ),
+        ConditionalDashaType.dwadashottari: _ConditionalDashaSpec(
+          totalYears: 112,
+          startNakshatra: 26, // Revati
+          lords: [
+            Planet.sun,
+            Planet.jupiter,
+            Planet.ketu,
+            Planet.mercury,
+            Planet.meanNode,
+            Planet.mars,
+            Planet.saturn,
+            Planet.moon,
+          ],
+          years: [7, 9, 11, 13, 15, 17, 19, 21],
+        ),
+        ConditionalDashaType.panchottari: _ConditionalDashaSpec(
+          totalYears: 105,
+          startNakshatra: 16, // Anuradha
+          lords: [
+            Planet.sun,
+            Planet.mercury,
+            Planet.saturn,
+            Planet.mars,
+            Planet.venus,
+            Planet.moon,
+            Planet.jupiter,
+          ],
+          years: [12, 13, 14, 15, 16, 17, 18],
+        ),
+        ConditionalDashaType.shatabdika: _ConditionalDashaSpec(
+          totalYears: 100,
+          startNakshatra: 26, // Revati
+          lords: [
+            Planet.sun,
+            Planet.moon,
+            Planet.venus,
+            Planet.mercury,
+            Planet.jupiter,
+            Planet.mars,
+            Planet.saturn,
+          ],
+          years: [5, 5, 10, 10, 20, 20, 30],
+        ),
+        ConditionalDashaType.chaturashitiSama: _ConditionalDashaSpec(
+          totalYears: 84,
+          startNakshatra: 14, // Swati
+          lords: [
+            Planet.sun,
+            Planet.moon,
+            Planet.mars,
+            Planet.mercury,
+            Planet.jupiter,
+            Planet.venus,
+            Planet.saturn,
+          ],
+          years: [12, 12, 12, 12, 12, 12, 12],
+        ),
+      };
+}
+
+/// Conditional Parashari Nakshatra Dasha systems.
+enum ConditionalDashaType {
+  shodashottari,
+  dwadashottari,
+  panchottari,
+  shatabdika,
+  chaturashitiSama,
+}
+
+class _ConditionalDashaSpec {
+  const _ConditionalDashaSpec({
+    required this.totalYears,
+    required this.startNakshatra,
+    required this.lords,
+    required this.years,
+  });
+
+  final int totalYears;
+  final int startNakshatra;
+  final List<Planet> lords;
+  final List<int> years;
 }

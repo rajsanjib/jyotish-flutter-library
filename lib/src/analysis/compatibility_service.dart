@@ -965,4 +965,150 @@ class CompatibilityService {
     if (score >= 12) return CompatibilityLevel.average;
     return CompatibilityLevel.poor;
   }
+
+  // Rajju groups (0=Pada, 1=Kati, 2=Nabhi, 3=Kantha, 4=Siro) for 27 nakshatras.
+  static const _rajjuGroups = <int>[
+    0, 1, 2, 3, 4, 3, 2, 1, 0, // Ashwini..Ashlesha
+    0, 1, 2, 3, 4, 3, 2, 1, 0, // Magha..Jyeshtha
+    0, 1, 2, 3, 4, 3, 2, 1, 0, // Mula..Revati
+  ];
+
+  // Classical Vedha (mutually obstructing) nakshatra pairs (0-indexed).
+  static const _vedhaPairs = <int, int>{
+    0: 17, 17: 0, // Ashwini - Jyeshtha
+    1: 16, 16: 1, // Bharani - Anuradha
+    2: 15, 15: 2, // Krittika - Vishakha
+    3: 14, 14: 3, // Rohini - Swati
+    4: 22, 22: 4, // Mrigashira - Dhanishta (and Chitra=13)
+    5: 21, 21: 5, // Ardra - Shravana
+    6: 20, 20: 6, // Punarvasu - Uttara Ashadha
+    7: 19, 19: 7, // Pushya - Purva Ashadha
+    8: 18, 18: 8, // Ashlesha - Mula
+    9: 26, 26: 9, // Magha - Revati
+    10: 25, 25: 10, // Purva Phalguni - Uttara Bhadrapada
+    11: 24, 24: 11, // Uttara Phalguni - Purva Bhadrapada
+    12: 23, 23: 12, // Hasta - Shatabhisha
+    13: 22, // Chitra - Dhanishta
+  };
+
+  /// Calculates South Indian Dashakoota (10-Koota) marriage compatibility.
+  DashakootaResult calculateDashakoota(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    final boyMoon = boyChart.planets[Planet.moon]!;
+    final girlMoon = girlChart.planets[Planet.moon]!;
+    final boyNak = ((boyMoon.longitude / (360.0 / 27.0)).floor()) % 27;
+    final girlNak = ((girlMoon.longitude / (360.0 / 27.0)).floor()) % 27;
+
+    // Count from girl's nakshatra to boy's (1-indexed 1..27).
+    final countFromGirl = ((boyNak - girlNak + 27) % 27) + 1;
+    final dinaRem = countFromGirl % 9;
+    final dina = const {2, 4, 6, 8, 0}.contains(dinaRem);
+
+    final gana = calculateGana(boyMoon.nakshatra, girlMoon.nakshatra) >= 5;
+    final mahendra = const {
+      4,
+      7,
+      10,
+      13,
+      16,
+      19,
+      22,
+      25,
+    }.contains(countFromGirl);
+    final streeDeergha = countFromGirl >= 13;
+    final yoni = calculateYoni(boyMoon.nakshatra, girlMoon.nakshatra) >= 2;
+    final rashi = calculateBhakoot(boyChart, girlChart) > 0;
+    final rashyadhipati = calculateGrahaMaitri(boyChart, girlChart) >= 3;
+    final vashya = calculateVashya(boyChart, girlChart) >= 1;
+
+    final rajjuDosha = _rajjuGroups[boyNak] == _rajjuGroups[girlNak];
+    final rajju = !rajjuDosha;
+
+    final vedhaDosha =
+        _vedhaPairs[boyNak] == girlNak ||
+        (boyNak == 4 && girlNak == 13) ||
+        (boyNak == 13 && girlNak == 4);
+    final vedha = !vedhaDosha;
+
+    final flags = [
+      dina,
+      gana,
+      mahendra,
+      streeDeergha,
+      yoni,
+      rashi,
+      rashyadhipati,
+      vashya,
+      rajju,
+      vedha,
+    ];
+    final matchedCount = flags.where((f) => f).length;
+
+    return DashakootaResult(
+      dina: dina,
+      gana: gana,
+      mahendra: mahendra,
+      streeDeergha: streeDeergha,
+      yoni: yoni,
+      rashi: rashi,
+      rashyadhipati: rashyadhipati,
+      vashya: vashya,
+      rajju: rajju,
+      vedha: vedha,
+      matchedCount: matchedCount,
+      rajjuDosha: rajjuDosha,
+      vedhaDosha: vedhaDosha,
+      isRecommended: matchedCount >= 6 && !rajjuDosha && !vedhaDosha,
+    );
+  }
+
+  /// Calculates Papashamya (malefic dosha balance) from Lagna, Moon, and Venus
+  /// for Sun, Mars, Saturn, Rahu, and Ketu in houses {1, 2, 4, 7, 8, 12}.
+  PapashamyaResult calculatePapashamya(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    final boyPoints = _papaPoints(boyChart);
+    final girlPoints = _papaPoints(girlChart);
+    final difference = (boyPoints - girlPoints).abs();
+    return PapashamyaResult(
+      boyPoints: boyPoints,
+      girlPoints: girlPoints,
+      difference: difference,
+      isBalanced: difference <= 1.0 || girlPoints <= boyPoints + 0.5,
+    );
+  }
+
+  double _papaPoints(VedicChart chart) {
+    const papaHouses = {1, 2, 4, 7, 8, 12};
+    const weightList = [1.0, 0.5, 0.25]; // Lagna=1.0, Moon=0.5, Venus=0.25
+    final lagnaSign = (chart.houses.ascendant / 30.0).floor() % 12;
+    final moonSign =
+        (chart.planets[Planet.moon]!.longitude / 30.0).floor() % 12;
+    final venusSign =
+        (chart.planets[Planet.venus]!.longitude / 30.0).floor() % 12;
+    final anchors = [lagnaSign, moonSign, venusSign];
+
+    final malefics = <double>[
+      chart.planets[Planet.sun]!.longitude,
+      chart.planets[Planet.mars]!.longitude,
+      chart.planets[Planet.saturn]!.longitude,
+      chart.rahu.longitude,
+      chart.ketu.longitude,
+    ];
+
+    var total = 0.0;
+    for (var a = 0; a < anchors.length; a++) {
+      for (final lon in malefics) {
+        final sign = (lon / 30.0).floor() % 12;
+        final house = ((sign - anchors[a] + 12) % 12) + 1;
+        if (papaHouses.contains(house)) {
+          total += weightList[a];
+        }
+      }
+    }
+    return total;
+  }
 }

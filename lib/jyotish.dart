@@ -33,10 +33,12 @@ export 'package:jyotish/src/models/special_lagnas.dart';
 export 'package:jyotish/src/models/compatibility_report.dart';
 export 'package:jyotish/src/models/upagrahas.dart';
 export 'package:jyotish/src/models/avakahada.dart';
+export 'package:jyotish/src/models/full_kundali_report.dart';
 
 // Astronomy
 export 'package:jyotish/src/astronomy/planet_position.dart';
 export 'package:jyotish/src/astronomy/ephemeris_service.dart';
+export 'package:jyotish/src/astronomy/ephemeris_loader.dart';
 export 'package:jyotish/src/astronomy/astrology_time_service.dart';
 export 'package:jyotish/src/astronomy/udaya_lagna_service.dart';
 export 'package:jyotish/src/astronomy/special_lagnas_service.dart';
@@ -100,6 +102,7 @@ export 'package:jyotish/src/systems/argala_service.dart';
 export 'package:jyotish/src/systems/arudha_pada.dart';
 export 'package:jyotish/src/systems/arudha_pada_service.dart';
 export 'package:jyotish/src/systems/shadbala_service.dart';
+export 'package:jyotish/src/systems/ayurdaya_service.dart';
 export 'package:jyotish/src/systems/lal_kitab.dart';
 export 'package:jyotish/src/systems/lal_kitab_service.dart';
 

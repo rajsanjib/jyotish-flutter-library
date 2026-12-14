@@ -53,6 +53,55 @@ class AshtakavargaService {
     return PrastaraResult(planet: planet, grid: grid);
   }
 
+  static const _kakshyaLords = [
+    'Saturn',
+    'Jupiter',
+    'Mars',
+    'Sun',
+    'Venus',
+    'Mercury',
+    'Moon',
+    'Lagna',
+  ];
+
+  // Maps Kakshya index (0=Saturn..7=Lagna) to PrastaraResult row index
+  // (0=Sun, 1=Moon, 2=Mars, 3=Mercury, 4=Jupiter, 5=Venus, 6=Saturn, 7=Lagna).
+  static const _kakshyaToPrastaraRow = [6, 4, 2, 0, 5, 3, 1, 7];
+
+  /// Evaluates the 3°45' Kakshya sub-division of [transitLongitude] against
+  /// [natalChart]'s Prastara Ashtakavarga for [transitPlanet].
+  KakshyaTransitInfo getKakshyaTransit({
+    required VedicChart natalChart,
+    required Planet transitPlanet,
+    required double transitLongitude,
+  }) {
+    final normalized = ((transitLongitude % 360.0) + 360.0) % 360.0;
+    final signIndex = (normalized / 30.0).floor() % 12;
+    final degInSign = normalized % 30.0;
+    final kakshyaIndex = (degInSign / 3.75).floor().clamp(0, 7);
+
+    final prastara = calculatePrastaraAshtakavarga(natalChart, transitPlanet);
+    final row = _kakshyaToPrastaraRow[kakshyaIndex];
+    final hasBindu = prastara.getContribution(row, signIndex) == 1;
+    final ashtakavarga = calculateAshtakavarga(natalChart);
+    final signBindus =
+        ashtakavarga.bhinnashtakavarga[transitPlanet]?.getBindusForSign(
+          signIndex,
+        ) ??
+        0;
+
+    return KakshyaTransitInfo(
+      transitPlanet: transitPlanet,
+      signIndex: signIndex,
+      kakshyaIndex: kakshyaIndex,
+      kakshyaLordName: _kakshyaLords[kakshyaIndex],
+      hasBindu: hasBindu,
+      startDegreeInSign: kakshyaIndex * 3.75,
+      endDegreeInSign: (kakshyaIndex + 1) * 3.75,
+      signBindus: signBindus,
+    );
+  }
+
   /// Calculates the complete Ashtakavarga for a birth chart.
   ///
   /// [natalChart] - The Vedic birth chart

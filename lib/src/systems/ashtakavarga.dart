@@ -500,3 +500,36 @@ class AshtakavargaWithShodhana {
   /// Type: `ShodhyaPindaResult` (from `ashtakavarga_service.dart`).
   final dynamic shodhyaPinda;
 }
+
+/// Kakshya (3°45' orbital sub-division) transit evaluation for a planet
+/// against its natal Prastara Ashtakavarga.
+class KakshyaTransitInfo {
+  const KakshyaTransitInfo({
+    required this.transitPlanet,
+    required this.signIndex,
+    required this.kakshyaIndex,
+    required this.kakshyaLordName,
+    required this.hasBindu,
+    required this.startDegreeInSign,
+    required this.endDegreeInSign,
+    required this.signBindus,
+  });
+
+  final Planet transitPlanet;
+  final int signIndex;
+
+  /// Kakshya index within the sign (0..7, each 3.75° wide).
+  final int kakshyaIndex;
+
+  /// Classical Kakshya lord (`Saturn`, `Jupiter`, `Mars`, `Sun`, `Venus`,
+  /// `Mercury`, `Moon`, or `Lagna`).
+  final String kakshyaLordName;
+
+  /// Whether the Kakshya lord contributes a benefic bindu (`1`) in this sign.
+  final bool hasBindu;
+  final double startDegreeInSign;
+  final double endDegreeInSign;
+
+  /// Total BAV bindus for [transitPlanet] in [signIndex].
+  final int signBindus;
+}

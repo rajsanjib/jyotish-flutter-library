@@ -49,7 +49,8 @@ These remain part of this fork, but are no longer fork-exclusive:
 <details>
 <summary><strong>Architecture, Performance &amp; UI (7 features)</strong></summary>
 
-- **🌴 Tree-Shaking & Modular Imports**: 10 micro-targeted barrel files (`core.dart`, `panchanga.dart`, `systems.dart`, `strength.dart`, `transit.dart`, `muhurta.dart`, `analysis.dart`, `astronomy.dart`, `nadi.dart`, `widgets.dart`) for dead-code elimination and smaller production bundles. Upstream exports only `jyotish.dart`.
+- **🌴 Tree-Shaking & Modular Imports**: 11 micro-targeted barrel files (`core.dart`, `server.dart`, `panchanga.dart`, `systems.dart`, `strength.dart`, `transit.dart`, `muhurta.dart`, `analysis.dart`, `astronomy.dart`, `nadi.dart`, `widgets.dart`) for dead-code elimination and headless pure-Dart backend builds (`server.dart` has zero `package:flutter/*` dependencies). Upstream exports only `jyotish.dart`.
+- **📦 Ephemeris Provisioning & Unified Kundali DTO**: `EphemerisLoader` provisions `.se1` files from raw bytes or async loaders; `Jyotish.calculateFullKundaliReport` returns a JSON-serializable `FullKundaliReport` bundling natal chart, vargas, Bhava Chalit, Panchanga, Shadbala, Ashtakavarga, Vimshottari Dasha, Yogas, Doshas, Upagrahas, and Special Lagnas; `Jyotish.calculatePanchangaRange` sweeps multi-day Panchanga calendars.
 - **⚡ FFI Caching**: Memory-bounded LRU cache (`EphemerisCache`, max 5,000 entries) for FFI calls (planetary positions, house systems, rise/set times) in `EphemerisService`, with a `clearCache()` facade API.
 - **🧵 Isolate-Safe Background Execution**: `JyotishCompute.run` maintains a persistent, queue-serialized worker isolate so heavy Swiss Ephemeris C-FFI calculations never race on global C state.
 - **🌐 Runtime Timezone Updates**: Load IANA `.tzf` timezone data at runtime via `Jyotish.loadTimezoneDatabase(bytes)`.
@@ -68,7 +69,8 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **🚫 Ghaat Chakra & Anukool Bindu**: `GhaatChakraService.calculate` identifies inauspicious (Ghaat) and favorable (Anukool) lunar-sign factors for transits and muhurta.
 - **📕 Lal Kitab**: `LalKitabService` provides house-sign analysis (`analyze`), `calculateLalKitabDasha`, `calculateLalKitabVarshaphal`, and Teva diagnostics.
 - **🔢 Numerology & 💎 Remedies**: `NumerologyService.calculate` and `RemediesService.calculate` (with `GemstoneRecommendation`).
-- **💑 Extended Compatibility Report**: `CompatibilityReport` provides a zero-dependency structure with all 8 Koota scores, Nadi/Bhakoot Dosha flags, and Manglik cancellation details.
+- **💑 Extended Compatibility, Dashakoota & Papashamya**: `CompatibilityReport` provides a zero-dependency structure with all 8 Koota scores, Nadi/Bhakoot Dosha flags, and Manglik cancellation details; `CompatibilityService.calculateDashakoota` adds South Indian 10-Koota matching (including Rajju & Vedha), and `calculatePapashamya` evaluates malefic balance.
+- **⏳ Ayurdaya & Conditional Dashas**: `AyurdayaService` computes Pindayu, Nisargayu, and Amsayu longevity; `DashaService.calculateConditionalDasha` supports Shodashottari (116y), Dwadashottari (112y), Panchottari (105y), Shatabdika (100y), and Chaturashiti Sama (84y).
 
 </details>
 
@@ -80,7 +82,8 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **🌘 Upagrahas (Sub-Planets)**: `UpagrahaService.calculateUpagrahas` computes the 5 Solar/Aprakasha points (Dhooma, Vyatipata, Parivesha, Indrachapa, Upaketu) and 6 time-based points (Gulika, Mandi, Kaala, Mrityu, Artha Prahara, Yamaghantaka).
 - **📜 Avakahada Chakra**: `AvakahadaService.calculateAvakahada` derives Pada, Varna, Vashya, Yoni, Gana, Nadi, Tatva, Paya, and naming syllables.
 - **📐 Configurable Varga Algorithms**: `VargaConfiguration` supports selectable calculation traditions for Hora (`parashara`, `labhaMandooka`, `kura`, `kashinatha`), Drekkana (`parashara`, `jagannatha`, `somanatha`, `parivritti`), Navamsha (`parashara`, `krishnaMishra`, `somanatha`, `nadamsa`), and Dashamsha (`parashara`, `behari`).
-- **🧮 Prastara Ashtakavarga**: `PrastaraResult` exposes the 8×12 binary bindu/rekha contribution grid per planet.
+- **🧮 Prastara & Kakshya Ashtakavarga**: `PrastaraResult` exposes the 8×12 binary bindu/rekha contribution grid per planet, and `getKakshyaTransit` (`KakshyaTransitInfo`) evaluates 3°45' Kakshya transit sub-divisions against natal Prastara bindus.
+- **🌟 Pushkara Navamsha & Bhaga**: `getPushkaraInfo` (`PushkaraInfo`) detects Pushkara Navamsha and exact Pushkara Bhaga degrees.
 
 </details>
 
@@ -423,11 +426,11 @@ final kpNew = await jyotish.calculateKPData(
 
 All services are accessible directly on `Jyotish` (`jyotish.<service>`) or via `jyotish.systems.<service>`. See [API_REFERENCE.md](API_REFERENCE.md#services) for full method signatures and models:
 
-- **Core Astronomy & Time**: `EphemerisService`, `EclipseService`, `AstrologyTimeService`, `UdayaLagnaService`, `SpecialLagnasService`, `UpagrahaService`, `AvakahadaService`, `JyotishCompute`
+- **Core Astronomy & Time**: `EphemerisService`, `EphemerisLoader`, `EclipseService`, `AstrologyTimeService`, `UdayaLagnaService`, `SpecialLagnasService`, `UpagrahaService`, `AvakahadaService`, `JyotishCompute`
 - **Charts, Vargas & Strength**: `VedicChartService`, `DivisionalChartService`, `AspectService`, `ShadbalaService`, `BhavaBalaService`, `BhavaChalitService`, `GrahaAvasthaService`, `HouseStrengthService`, `PlanetaryRelationshipService`, `PanchangStrengthService`, `StrengthAnalysisService`, `StrengthReportService`
-- **Dasha, Panchanga & Muhurta**: `DashaService`, `PanchangaService`, `MasaService`, `VrathaService`, `MuhurtaService`, `MuhurtaScoringService`, `HoraService`, `ChoghadiyaService`, `GowriPanchangamService`, `PanchaPakshiService`, `RitualService`, `VedicTime` / `VedicClock`
-- **Vedic Systems & Transits**: `AshtakavargaService`, `KPService`, `JaiminiService`, `ArudhaPadaService`, `ArgalaService`, `PrashnaService`, `TajakaService`, `VarshapalService`, `LalKitabService`, `TransitService`, `SpecialTransitService`, `GocharaVedhaService`, `SarvatobhadraService`
-- **Analysis, Yogas, Doshas & UI**: `YogaService`, `DoshaService`, `GrahaYuddhaService`, `GhaatChakraService`, `SudarshanChakraService`, `CompatibilityService`, `ProgenyService`, `CareerAnalysisService`, `NadiService`, `EventTimingService`, `NumerologyService`, `RemediesService`, `ShubhGhadiService`, `ChartRenderer` / `VedicChartView`
+- **Dasha, Panchanga & Muhurta**: `DashaService` (incl. `calculateConditionalDasha`), `PanchangaService` (incl. `getPanchangaRange`), `MasaService`, `VrathaService`, `MuhurtaService`, `MuhurtaScoringService`, `HoraService`, `ChoghadiyaService`, `GowriPanchangamService`, `PanchaPakshiService`, `RitualService`, `VedicTime` / `VedicClock`
+- **Vedic Systems & Transits**: `AshtakavargaService` (incl. `getKakshyaTransit`), `AyurdayaService`, `KPService`, `JaiminiService`, `ArudhaPadaService`, `ArgalaService`, `PrashnaService`, `TajakaService`, `VarshapalService`, `LalKitabService`, `TransitService`, `SpecialTransitService`, `GocharaVedhaService`, `SarvatobhadraService`
+- **Analysis, Yogas, Doshas & UI**: `YogaService`, `DoshaService`, `GrahaYuddhaService`, `GhaatChakraService`, `SudarshanChakraService`, `CompatibilityService` (incl. `calculateDashakoota`, `calculatePapashamya`), `ProgenyService`, `CareerAnalysisService`, `NadiService`, `EventTimingService`, `NumerologyService`, `RemediesService`, `ShubhGhadiService`, `FullKundaliReport`, `ChartRenderer` / `VedicChartView`
 
 </details>
 

@@ -993,4 +993,75 @@ class DivisionalChartService {
     final ratio = ((degree - spanStart) / spanWidth).clamp(0.0, 1.0);
     return ratio * 30.0;
   }
+
+  static const _pushkaraNavamshasByElement = <int, List<int>>{
+    // Fire (0,4,8): 7th and 9th navamsha (1-indexed: 7, 9 -> 0-indexed: 6, 8)
+    0: [6, 8],
+    // Earth (1,5,9): 3rd and 5th navamsha (0-indexed: 2, 4)
+    1: [2, 4],
+    // Air (2,6,10): 6th and 8th navamsha (0-indexed: 5, 7)
+    2: [5, 7],
+    // Water (3,7,11): 1st and 3rd navamsha (0-indexed: 0, 2)
+    3: [0, 2],
+  };
+
+  static const _pushkaraBhagaDegrees = <double>[
+    21.0, // Aries
+    14.0, // Taurus
+    18.0, // Gemini
+    8.0, // Cancer
+    19.0, // Leo
+    9.0, // Virgo
+    24.0, // Libra
+    11.0, // Scorpio
+    23.0, // Sagittarius
+    14.0, // Capricorn
+    19.0, // Aquarius
+    9.0, // Pisces
+  ];
+
+  /// Checks whether [longitude] falls in a Pushkara Navamsha and/or
+  /// Pushkara Bhaga (exact auspicious degree ±[bhagaOrbDegrees]).
+  PushkaraInfo getPushkaraInfo(
+    double longitude, {
+    double bhagaOrbDegrees = 1.0,
+  }) {
+    final normalized = ((longitude % 360.0) + 360.0) % 360.0;
+    final signIndex = (normalized / 30.0).floor() % 12;
+    final degInSign = normalized % 30.0;
+    final navamshaIndex = (degInSign / (30.0 / 9.0)).floor().clamp(0, 8);
+    final element = signIndex % 4;
+    final isPushkaraNavamsha = _pushkaraNavamshasByElement[element]!.contains(
+      navamshaIndex,
+    );
+    final bhagaDegree = _pushkaraBhagaDegrees[signIndex];
+    final isPushkaraBhaga = (degInSign - bhagaDegree).abs() <= bhagaOrbDegrees;
+
+    return PushkaraInfo(
+      signIndex: signIndex,
+      navamshaNumber: navamshaIndex + 1,
+      isPushkaraNavamsha: isPushkaraNavamsha,
+      isPushkaraBhaga: isPushkaraBhaga,
+      pushkaraBhagaDegree: bhagaDegree,
+    );
+  }
+}
+
+/// Pushkara Navamsha and Pushkara Bhaga status for an ecliptic longitude.
+class PushkaraInfo {
+  const PushkaraInfo({
+    required this.signIndex,
+    required this.navamshaNumber,
+    required this.isPushkaraNavamsha,
+    required this.isPushkaraBhaga,
+    required this.pushkaraBhagaDegree,
+  });
+
+  final int signIndex;
+  final int navamshaNumber;
+  final bool isPushkaraNavamsha;
+  final bool isPushkaraBhaga;
+  final double pushkaraBhagaDegree;
+
+  bool get isPushkara => isPushkaraNavamsha || isPushkaraBhaga;
 }

@@ -230,3 +230,59 @@ class AshtakootaResult {
   /// A map of detailed explanations for each Koota result.
   final Map<String, String> details;
 }
+
+/// South Indian Dashakoota (10-Koota) marriage compatibility result.
+class DashakootaResult {
+  const DashakootaResult({
+    required this.dina,
+    required this.gana,
+    required this.mahendra,
+    required this.streeDeergha,
+    required this.yoni,
+    required this.rashi,
+    required this.rashyadhipati,
+    required this.vashya,
+    required this.rajju,
+    required this.vedha,
+    required this.matchedCount,
+    required this.rajjuDosha,
+    required this.vedhaDosha,
+    required this.isRecommended,
+  });
+
+  final bool dina;
+  final bool gana;
+  final bool mahendra;
+  final bool streeDeergha;
+  final bool yoni;
+  final bool rashi;
+  final bool rashyadhipati;
+  final bool vashya;
+  final bool rajju;
+  final bool vedha;
+
+  /// Number of matching kootas out of 10.
+  final int matchedCount;
+  final bool rajjuDosha;
+  final bool vedhaDosha;
+
+  /// True when at least 6 kootas match and neither Rajju nor Vedha dosha exists.
+  final bool isRecommended;
+}
+
+/// Papashamya (malefic planetary balance) comparison between two charts.
+class PapashamyaResult {
+  const PapashamyaResult({
+    required this.boyPoints,
+    required this.girlPoints,
+    required this.difference,
+    required this.isBalanced,
+  });
+
+  final double boyPoints;
+  final double girlPoints;
+  final double difference;
+
+  /// True when `difference <= 1.0` or `girlPoints <= boyPoints + 0.5`.
+  final bool isBalanced;
+}

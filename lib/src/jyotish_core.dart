@@ -5,6 +5,7 @@ import 'package:jyotish/src/systems/ashtakavarga.dart';
 import 'package:jyotish/src/models/calculation_flags.dart';
 import 'package:jyotish/src/systems/dasha.dart';
 import 'package:jyotish/src/models/divisional_chart_type.dart';
+import 'package:jyotish/src/models/full_kundali_report.dart';
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/systems/kp_calculations.dart';
 import 'package:jyotish/src/panchanga/masa.dart';
@@ -625,6 +626,33 @@ class Jyotish {
   ) {
     _ensureInitialized();
     return _ashtakavargaService!.calculatePrastaraAshtakavarga(chart, planet);
+  }
+
+  /// Evaluates the 3°45' Kakshya transit of [transitPlanet] at
+  /// [transitLongitude] against [natalChart]'s Prastara Ashtakavarga.
+  KakshyaTransitInfo getKakshyaTransit({
+    required VedicChart natalChart,
+    required Planet transitPlanet,
+    required double transitLongitude,
+  }) {
+    _ensureInitialized();
+    return _ashtakavargaService!.getKakshyaTransit(
+      natalChart: natalChart,
+      transitPlanet: transitPlanet,
+      transitLongitude: transitLongitude,
+    );
+  }
+
+  /// Evaluates Pushkara Navamsha and Pushkara Bhaga for an ecliptic [longitude].
+  PushkaraInfo getPushkaraInfo(
+    double longitude, {
+    double bhagaOrbDegrees = 1.0,
+  }) {
+    _ensureInitialized();
+    return _divisionalChartService!.getPushkaraInfo(
+      longitude,
+      bhagaOrbDegrees: bhagaOrbDegrees,
+    );
   }
 
   /// Calculates special time-proportionate and mathematical wealth and power lagnas
@@ -4738,6 +4766,77 @@ class Jyotish {
       category: category,
       minAgeYears: minAgeYears,
       maxAgeYears: maxAgeYears,
+    );
+  }
+
+  /// Calculates a unified [FullKundaliReport] bundling natal chart, key
+  /// divisional charts (defaults to D9 and D10), Bhava Chalit, Panchanga,
+  /// Shadbala, Ashtakavarga, Vimshottari Dasha, Yogas, Doshas, Upagrahas,
+  /// and Special Lagnas.
+  Future<FullKundaliReport> calculateFullKundaliReport({
+    required DateTime dateTime,
+    required GeographicLocation location,
+    String houseSystem = 'W',
+    CalculationFlags? flags,
+    List<DivisionalChartType> vargas = const [
+      DivisionalChartType.d9,
+      DivisionalChartType.d10,
+    ],
+  }) async {
+    _ensureInitialized();
+    final natalChart = await calculateVedicChart(
+      dateTime: dateTime,
+      location: location,
+      houseSystem: houseSystem,
+      flags: flags,
+    );
+    final divisionalCharts = <DivisionalChartType, VedicChart>{
+      for (final varga in vargas)
+        varga: getDivisionalChart(rashiChart: natalChart, type: varga),
+    };
+    final bhavaChalit = getBhavaChalit(natalChart);
+    final panchanga = await calculatePanchanga(
+      dateTime: dateTime,
+      location: location,
+    );
+    final shadbala = await getShadbala(natalChart);
+    final ashtakavarga = calculateAshtakavarga(natalChart);
+    final vimshottariDasha = await getVimshottariDasha(natalChart: natalChart);
+    final yogas = detectNatalYogas(natalChart);
+    final doshas = checkNatalDoshas(natalChart);
+    final upagrahas = await calculateUpagrahas(natalChart);
+    final specialLagnas = calculateSpecialLagnas(natalChart, panchanga.sunrise);
+
+    return FullKundaliReport(
+      natalChart: natalChart,
+      divisionalCharts: divisionalCharts,
+      bhavaChalit: bhavaChalit,
+      panchanga: panchanga,
+      shadbala: shadbala,
+      ashtakavarga: ashtakavarga,
+      vimshottariDasha: vimshottariDasha,
+      yogas: yogas,
+      doshas: doshas,
+      upagrahas: upagrahas,
+      specialLagnas: specialLagnas,
+    );
+  }
+
+  /// Calculates daily [Panchanga] snapshots across [days] starting at [startDate].
+  Future<List<Panchanga>> calculatePanchangaRange({
+    required DateTime startDate,
+    required int days,
+    required GeographicLocation location,
+    int hour = 6,
+    int minute = 0,
+  }) async {
+    _ensureInitialized();
+    return _panchangaService!.getPanchangaRange(
+      startDate: startDate,
+      days: days,
+      location: location,
+      hour: hour,
+      minute: minute,
     );
   }
 }

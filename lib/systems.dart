@@ -19,5 +19,6 @@ export 'package:jyotish/src/systems/argala_service.dart';
 export 'package:jyotish/src/systems/arudha_pada.dart';
 export 'package:jyotish/src/systems/arudha_pada_service.dart';
 export 'package:jyotish/src/systems/shadbala_service.dart';
+export 'package:jyotish/src/systems/ayurdaya_service.dart';
 export 'package:jyotish/src/systems/lal_kitab.dart';
 export 'package:jyotish/src/systems/lal_kitab_service.dart';

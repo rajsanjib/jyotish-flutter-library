@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'dart:isolate';
+
 import 'package:jyotish/src/models/planet.dart';
 import 'package:jyotish/src/models/rashi.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
@@ -18,7 +19,7 @@ class HouseStrengthService {
   Future<Map<Planet, VimsopakaBalaResult>> calculateVimsopakaBalaAsync(
     VedicChart chart,
   ) async {
-    return compute(_calculateVimsopakaBalaStatic, chart);
+    return Isolate.run(() => _calculateVimsopakaBalaStatic(chart));
   }
 
   static Map<Planet, VimsopakaBalaResult> _calculateVimsopakaBalaStatic(

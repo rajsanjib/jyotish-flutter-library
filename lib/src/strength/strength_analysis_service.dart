@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'dart:isolate';
+
 import 'package:jyotish/src/models/divisional_chart_type.dart';
 import 'package:jyotish/src/models/planet.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
@@ -313,7 +314,7 @@ class StrengthAnalysisService {
   Future<Map<Planet, VimshopakBala>> getAllPlanetsVimshopakBalaAsync(
     VedicChart chart,
   ) async {
-    return compute(_calculateVimshopakBalaStatic, chart);
+    return Isolate.run(() => _calculateVimshopakBalaStatic(chart));
   }
 
   static Map<Planet, VimshopakBala> _calculateVimshopakBalaStatic(

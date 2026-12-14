@@ -1135,11 +1135,27 @@ class ShadbalaService {
       return 0.0;
     }
 
+    final sunrise = sunriseSunset.$1!;
+    final sunset = sunriseSunset.$2!;
+    final birthUtc = chart.dateTime.toUtc();
+
+    DateTime? prevSunset;
+    if (birthUtc.isBefore(sunrise)) {
+      final prevDate = localDate.subtract(const Duration(days: 1));
+      final prevSunriseSunset = await _ephemerisService.getSunriseSunset(
+        date: prevDate,
+        location: location,
+        hinduRising: true,
+      );
+      prevSunset = prevSunriseSunset.$2;
+    }
+
     final horaLord = _getHoraLord(
       chart.dateTime,
-      sunriseSunset.$1!,
-      sunriseSunset.$2!,
+      sunrise,
+      sunset,
       localDate: localDate,
+      prevSunset: prevSunset,
     );
 
     return planet == horaLord ? 60.0 : 0.0;
@@ -1158,6 +1174,7 @@ class ShadbalaService {
     DateTime sunrise,
     DateTime sunset, {
     DateTime? localDate,
+    DateTime? prevSunset,
   }) {
     // Determine if it's day or night
     final birthTime = dateTime.toUtc();
@@ -1217,7 +1234,7 @@ class ShadbalaService {
         nightEnd = nextSunrise;
       } else {
         // Before sunrise - use previous sunset
-        nightStart = sunrise.subtract(const Duration(hours: 12));
+        nightStart = prevSunset ?? sunrise.subtract(const Duration(hours: 12));
         nightEnd = sunrise;
       }
 

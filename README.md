@@ -27,7 +27,8 @@ A production-ready Flutter library for advanced Vedic astrology calculations usi
 > [!NOTE]
 > **Re-verified 14 Dec 2026 against upstream [`rajsanjib/jyotish-flutter-library`](https://github.com/rajsanjib/jyotish-flutter-library) `main` @ `65640f2` (which merged fork PR #3 on 15 Mar 2026).** Many features previously listed here as fork additions are now part of upstream. The breakdown below separates upstream parity from what remains fork-only.
 
-### Available in Upstream Today (merged from this fork in PR #3)
+<details>
+<summary><strong>Available in Upstream Today (merged from this fork in PR #3)</strong></summary>
 
 These remain part of this fork, but are no longer fork-exclusive:
 
@@ -41,9 +42,13 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **⏰ Muhurta**: Hora, Choghadiya, Gowri Panchangam, and inauspicious periods (Rahukalam, Gulikalam, Yamagandam).
 - **📐 Vimsopaka Bala, 🔢 Nadi Astrology (150 nadis/sign), 👶 Progeny Analysis, 💑 Marriage Compatibility (Ashtakoota / 36 Guna)**: Also present upstream; this fork adds the refinements noted below.
 
+</details>
+
 ### Fork-Only Features & Refinements (not in upstream @ `65640f2`)
 
-#### Architecture, Performance & UI
+<details>
+<summary><strong>Architecture, Performance &amp; UI (7 features)</strong></summary>
+
 - **🌴 Tree-Shaking & Modular Imports**: 10 micro-targeted barrel files (`core.dart`, `panchanga.dart`, `systems.dart`, `strength.dart`, `transit.dart`, `muhurta.dart`, `analysis.dart`, `astronomy.dart`, `nadi.dart`, `widgets.dart`) for dead-code elimination and smaller production bundles. Upstream exports only `jyotish.dart`.
 - **⚡ FFI Caching**: Memory-bounded LRU cache (`EphemerisCache`, max 5,000 entries) for FFI calls (planetary positions, house systems, rise/set times) in `EphemerisService`, with a `clearCache()` facade API.
 - **🧵 Isolate-Safe Background Execution**: `JyotishCompute.run` maintains a persistent, queue-serialized worker isolate so heavy Swiss Ephemeris C-FFI calculations never race on global C state.
@@ -52,7 +57,11 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **🎨 Custom Chart Rendering**: Dynamic SVG generation (`toSVG()`) and `CustomPainter` widgets (`chart_renderer.dart`, `chart_svg_renderer.dart`) for North and South Indian style charts.
 - **⏰ Vedic Clocks**: Gregorian time to Ghati, Vighati, Lipta, and Prana since sunrise (`vedic_clock.dart`, `vedic_time.dart`), with digital and `CustomPainter` analog Flutter clock widgets.
 
-#### Chart Analysis & Predictive Modules
+</details>
+
+<details>
+<summary><strong>Chart Analysis &amp; Predictive Modules (7 modules)</strong></summary>
+
 - **🧘 Natal & Raja Yogas (PyJHora Parity)**: `YogaService.detectNatalYogas` evaluates 287 yogas covering solar, lunar, Nabhasa (Aasraya, Dala, Aakriti, Sankhya), Raja, Vipareetha, and Neecha-Bhanga categories. Upstream has no general yoga engine.
 - **🛡️ Comprehensive Dosha Analysis**: `DoshaService` (`calculateFullDoshaReport`) checks Kala Sarpa, Manglik (with B.V. Raman exceptions), Pitru, Guru-Chandala, Ganda Moola, Kalathra, Ghata, and Shrapit Doshas.
 - **⚔️ Graha Yuddha (Planetary War)**: `GrahaYuddhaService.checkGrahaYuddha` detects close planetary conjunction wars and determines the victor.
@@ -61,7 +70,11 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **🔢 Numerology & 💎 Remedies**: `NumerologyService.calculate` and `RemediesService.calculate` (with `GemstoneRecommendation`).
 - **💑 Extended Compatibility Report**: `CompatibilityReport` provides a zero-dependency structure with all 8 Koota scores, Nadi/Bhakoot Dosha flags, and Manglik cancellation details.
 
-#### Astronomy, Special Points & Divisional Charts
+</details>
+
+<details>
+<summary><strong>Astronomy, Special Points &amp; Divisional Charts (6 modules)</strong></summary>
+
 - **🌑 Eclipse Prediction (Extended)**: `EclipseService` predicts solar and lunar eclipses over date ranges, globally or locally visible, with contact timings and magnitude data. Upstream only exposes a single-date `getEclipseData` lookup.
 - **✨ Special Lagnas**: `SpecialLagnasService.calculateSpecialLagnas` computes Hora Lagna, Ghati Lagna, and Sree Lagna.
 - **🌘 Upagrahas (Sub-Planets)**: `UpagrahaService.calculateUpagrahas` computes the 5 Solar/Aprakasha points (Dhooma, Vyatipata, Parivesha, Indrachapa, Upaketu) and 6 time-based points (Gulika, Mandi, Kaala, Mrityu, Artha Prahara, Yamaghantaka).
@@ -69,16 +82,26 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **📐 Configurable Varga Algorithms**: `VargaConfiguration` supports selectable calculation traditions for Hora (`parashara`, `labhaMandooka`, `kura`, `kashinatha`), Drekkana (`parashara`, `jagannatha`, `somanatha`, `parivritti`), Navamsha (`parashara`, `krishnaMishra`, `somanatha`, `nadamsa`), and Dashamsha (`parashara`, `behari`).
 - **🧮 Prastara Ashtakavarga**: `PrastaraResult` exposes the 8×12 binary bindu/rekha contribution grid per planet.
 
-#### Muhurta & Panchanga Extensions
+</details>
+
+<details>
+<summary><strong>Muhurta &amp; Panchanga Extensions (4 modules)</strong></summary>
+
 - **🎯 Muhurta Scoring**: `MuhurtaScoringService` (`calculateMuhurtaScore`, `scanMuhurtaSuitability`) evaluates and scans windows for electional suitability.
 - **🦅 Pancha Pakshi**: `PanchaPakshiService` identifies the birth bird (`getBirthBird`), builds diurnal/nocturnal 5-yama schedules (`calculateSchedule`), and queries `getCurrentActivity`.
 - **⏱️ Shubh Ghadi**: `ShubhGhadiService.evaluate` scores fine-grained auspiciousness windows.
 - **🗓️ Vratha & Sankranti Calendar**: `VrathaService` finds Sankrantis, Ekadashis, Pradoshams, Sankashti Chaturthis, Amavasyas, and Purnimas across date ranges.
 
-#### Classical Parity & Calculation Corrections
+</details>
+
+<details>
+<summary><strong>Classical Parity &amp; Calculation Corrections</strong></summary>
+
 - **📊 Ashtakavarga Pinda Corrections**: Corrected Rashi/Graha Gunakara multipliers and occupant-only Graha Pinda calculations per classical Parashari rules.
 - **⚖️ Vimshopaka Bala Corrections**: Corrected dignity points to the classical Parashari 20-point scale and adjusted varga weights (`D12 = 2`, `D30 = 1`, `D60 = 0`; total 20 vs. upstream 24).
 - **🌅 Hindu Rising & Classical Parity Updates**: Added `hinduRising` (`bitDiscCenter | bitNoRefraction`) to `getSunriseSunset`, used by default across Panchanga, Hora, Choghadiya, Gowri, Shadbala, Upagraha, Pancha Pakshi, and Vratha computations; aligned Durmuhurtam to 1/15th-daytime *Muhurta Chintamani*/JHora windows; fixed Ashtottari group-span balance and Narayana 4-tier Jaimini strength; Shadbala Dig Bala now uses true Midheaven (`MC`/`IC`). Upstream defines `bitHinduRising` but does not apply it by default.
+
+</details>
 
 ## Usage
 
@@ -129,18 +152,26 @@ See [USAGE.md](USAGE.md) for comprehensive examples of all features.
 
 ## API Reference
 
+> [!NOTE]
+> For the complete, exhaustive documentation of all 44+ services, models, enums, and versioned features (`v2.3.0`–`v2.14.0+`), see **[API_REFERENCE.md](API_REFERENCE.md)**.
+
 ### Main Classes
+
+<details>
+<summary><strong>Core Classes &amp; Models (<code>Jyotish</code>, <code>Planet</code>, <code>PlanetPosition</code>, <code>GeographicLocation</code>, <code>CalculationFlags</code>, <code>SiderealMode</code>, <code>NakshatraInfo</code>, <code>MasaInfo</code>, <code>NodeType</code>)</strong></summary>
 
 #### `Jyotish`
 
-The main entry point for the library.
+The main entry point for the library. Exposes top-level helpers as well as direct service getters (`jyotish.<service>` and `jyotish.systems.<service>`).
 
-- `initialize({String? ephemerisPath})`: Initialize the library
+- `initialize({String? ephemerisPath})`: Initialize the library (`isInitialized` getter)
+- `clearCache()`: Clear cached Swiss Ephemeris FFI calculations
+- `Jyotish.loadTimezoneDatabase(List<int> databaseBytes)`: Load IANA `.tzf` timezone data at runtime
 - `getPlanetPosition(...)`: Calculate a single planet's position
 - `getMultiplePlanetPositions(...)`: Calculate multiple planets
 - `getAllPlanetPositions(...)`: Calculate all major planets
 - `getVara(...)`: Get Vedic Vara (Day Lord) - **Async**
-- `getTithiEndTime(...)`: Find precise Tithi end time - **New**
+- `getTithiEndTime(...)`: Find precise Tithi end time
 - `dispose()`: Clean up resources
 
 **Abhijit Nakshatra Methods:**
@@ -318,7 +349,12 @@ Properties:
 - `description`: Human-readable description
 - `technicalDescription`: Technical explanation
   - `planet`: Returns the appropriate Planet enum (`Planet.meanNode` or `Planet.trueNode`)
- 
+
+</details>
+
+<details>
+<summary><strong><code>DivisionalChartType.d249</code> (249 KP Subdivisions)</strong></summary>
+
 #### `DivisionalChartType.d249`
 
 D249 (249 Subdivisions) is a KP micro-level divisional chart that uses **Vimshottari Dasha proportional divisions**, NOT linear equal divisions.
@@ -379,6 +415,21 @@ final kpNew = await jyotish.calculateKPData(
 1. **KP Ayanamsa Support**: Both old and new KP ayanamsas are already supported via `useNewAyanamsa` parameter in `calculateKPData()`
 2. **Node Type Compatibility**: Works with both Mean Node and True Node via `CalculationFlags.nodeType`
 3. **Precision**: Provides 10-20x more precision than D9 (9 subdivisions) for micro-level analysis
+
+</details>
+
+<details>
+<summary><strong>Services, Facades &amp; Widgets Index (see <code>API_REFERENCE.md</code> for full signatures)</strong></summary>
+
+All services are accessible directly on `Jyotish` (`jyotish.<service>`) or via `jyotish.systems.<service>`. See [API_REFERENCE.md](API_REFERENCE.md#services) for full method signatures and models:
+
+- **Core Astronomy & Time**: `EphemerisService`, `EclipseService`, `AstrologyTimeService`, `UdayaLagnaService`, `SpecialLagnasService`, `UpagrahaService`, `AvakahadaService`, `JyotishCompute`
+- **Charts, Vargas & Strength**: `VedicChartService`, `DivisionalChartService`, `AspectService`, `ShadbalaService`, `BhavaBalaService`, `BhavaChalitService`, `GrahaAvasthaService`, `HouseStrengthService`, `PlanetaryRelationshipService`, `PanchangStrengthService`, `StrengthAnalysisService`, `StrengthReportService`
+- **Dasha, Panchanga & Muhurta**: `DashaService`, `PanchangaService`, `MasaService`, `VrathaService`, `MuhurtaService`, `MuhurtaScoringService`, `HoraService`, `ChoghadiyaService`, `GowriPanchangamService`, `PanchaPakshiService`, `RitualService`, `VedicTime` / `VedicClock`
+- **Vedic Systems & Transits**: `AshtakavargaService`, `KPService`, `JaiminiService`, `ArudhaPadaService`, `ArgalaService`, `PrashnaService`, `TajakaService`, `VarshapalService`, `LalKitabService`, `TransitService`, `SpecialTransitService`, `GocharaVedhaService`, `SarvatobhadraService`
+- **Analysis, Yogas, Doshas & UI**: `YogaService`, `DoshaService`, `GrahaYuddhaService`, `GhaatChakraService`, `SudarshanChakraService`, `CompatibilityService`, `ProgenyService`, `CareerAnalysisService`, `NadiService`, `EventTimingService`, `NumerologyService`, `RemediesService`, `ShubhGhadiService`, `ChartRenderer` / `VedicChartView`
+
+</details>
 
 ## Error Handling
 
@@ -493,6 +544,9 @@ For comprehensive usage examples and code samples for all features, see [USAGE.m
 
 This fork was created to bridge the gap between low-level astronomical calculations and high-level Vedic astrological analysis. Since upstream PR #3 (15 Mar 2026), most core modules in this summary — the six dasha systems, Panchanga, Masa/Samvatsara, Shadbala, Bhava Bala, Ashtakavarga, KP, Jaimini, Prashna, vargas, Nadi, Progeny, Compatibility, and Muhurta — are also available upstream. See the re-verified status breakdown in [Advanced Vedic Features](#advanced-vedic-features-fork-additions) above. The fork-only additions are the yoga engine, extended eclipse service, Vedic clocks, FFI caching, chart rendering, runtime timezone loading, lazy dasha streams, modular barrel exports, and the classical-parity corrections.
 
+<details>
+<summary><strong>Module-by-Module Summary (1–12)</strong></summary>
+
 ### 1. Advanced Predictive Service
 - **Vimshottari Dasha**: Full 120-year cycle with 5 levels of depth (Mahadasha to Sukshma Dasha) and refined Rahu/Ketu lordship logic.
 - **Yogini Dasha**: 36-year cycle with accurate lord calculation and Nakshatra alignment.
@@ -565,6 +619,8 @@ This fork was created to bridge the gap between low-level astronomical calculati
 - **Global Setting via CalculationFlags**: Use `NodeType.meanNode` (default) for traditional calculations or `NodeType.trueNode` for greater precision with actual node positions.
 - **Per-Call Flexibility**: Calculate specific charts with different node types without affecting global defaults.
 - **Backward Compatible**: Mean Node remains the default to maintain compatibility with existing code and traditional astrologers.
+
+</details>
 
 ---
 

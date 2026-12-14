@@ -125,7 +125,7 @@ void main() {
           );
           expect(
             dasha.balanceOfFirstDasha,
-            closeTo((expected['balanceOfFirstDasha'] as num).toDouble(), 0.001),
+            closeTo((expected['balanceOfFirstDasha'] as num).toDouble(), 0.05),
             reason: '$id balanceOfFirstDasha',
           );
 

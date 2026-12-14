@@ -64,6 +64,14 @@ class AstrologyTimeService {
     return tzDt.toUtc();
   }
 
+  /// Resolves [dateTime] to UTC, interpreting a non-UTC [DateTime] in
+  /// [timezoneId] when provided (avoiding host-OS timezone assumptions).
+  static DateTime toUtc(DateTime dateTime, {String? timezoneId}) {
+    if (dateTime.isUtc) return dateTime;
+    if (timezoneId != null) return localToUtc(dateTime, timezoneId);
+    return dateTime.toUtc();
+  }
+
   /// Gets the timezone offset for a specific date and timezone.
   ///
   /// Returns a [Duration] representing the offset from UTC.

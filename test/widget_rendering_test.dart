@@ -177,5 +177,32 @@ void main() {
         expect(vt.totalGhatis, closeTo(30.0, 0.01));
       },
     );
+
+    testWidgets('renders VedicChartView with East Indian and Circular styles', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              VedicChartView(
+                chart: chart,
+                style: ChartStyle.eastIndian,
+                size: const Size(200, 200),
+              ),
+              VedicChartView(
+                chart: chart,
+                style: ChartStyle.circular,
+                size: const Size(200, 200),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.byType(VedicChartView), findsNWidgets(2));
+      expect(chart.toSVG(style: ChartStyle.eastIndian), contains('<svg'));
+      expect(chart.toSVG(style: ChartStyle.circular), contains('<circle'));
+    });
   });
 }

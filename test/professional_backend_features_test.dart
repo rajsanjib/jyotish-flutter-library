@@ -180,5 +180,45 @@ void main() {
         expect(res.balanceOfFirstDasha, greaterThanOrEqualTo(0.0));
       }
     });
+
+    test(
+      'Timezone-independent Muhurta services match UTC and zoned local times',
+      () async {
+        final localIst = DateTime(2026, 5, 31, 12, 0);
+        final exactUtc = DateTime.utc(2026, 5, 31, 6, 30);
+
+        expect(
+          AstrologyTimeService.toUtc(localIst, timezoneId: location.timezone),
+          equals(exactUtc),
+        );
+
+        final horaLocal = await jyotish.hora.getCurrentHora(
+          dateTime: localIst,
+          location: location,
+        );
+        final horaUtc = await jyotish.hora.getCurrentHora(
+          dateTime: exactUtc,
+          location: location,
+        );
+        expect(horaLocal.lord, equals(horaUtc.lord));
+        expect(horaLocal.hourNumber, equals(horaUtc.hourNumber));
+
+        final chogLocal = await jyotish.choghadiya.getCurrentChoghadiya(
+          dateTime: localIst,
+          location: location,
+        );
+        final chogUtc = await jyotish.choghadiya.getCurrentChoghadiya(
+          dateTime: exactUtc,
+          location: location,
+        );
+        expect(chogLocal.type, equals(chogUtc.type));
+
+        final gowriLocal = await jyotish.gowriPanchangam
+            .getCurrentGowriPanchangam(dateTime: localIst, location: location);
+        final gowriUtc = await jyotish.gowriPanchangam
+            .getCurrentGowriPanchangam(dateTime: exactUtc, location: location);
+        expect(gowriLocal.type, equals(gowriUtc.type));
+      },
+    );
   });
 }

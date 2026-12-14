@@ -4137,7 +4137,7 @@ Pure-Dart vector SVG generation (`package:jyotish/analysis.dart`) and Flutter Cu
 import 'package:jyotish/analysis.dart';
 
 final svgString = chart.toSVG(
-  style: ChartStyle.northIndian, // or ChartStyle.southIndian
+  style: ChartStyle.northIndian, // northIndian, southIndian, eastIndian, or circular
   width: 500,
   height: 500,
   darkTheme: true,
@@ -4148,7 +4148,7 @@ import 'package:jyotish/widgets.dart';
 
 VedicChartView(
   chart: chart,
-  style: ChartStyle.northIndian,
+  style: ChartStyle.northIndian, // or southIndian, eastIndian, circular
   darkTheme: true,
   size: const Size(350, 350),
 )

@@ -1,5 +1,6 @@
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/muhurta/gowri_panchangam.dart';
+import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// Service for calculating Gowri Panchangam.
@@ -121,11 +122,15 @@ class GowriPanchangamService {
     final sunset = sunriseSunset.$2;
     if (sunrise == null || sunset == null) throw Exception('No sunrise data');
 
+    final targetUtc = AstrologyTimeService.toUtc(
+      dateTime,
+      timezoneId: location.timezone,
+    );
     DateTime effectiveSunrise = sunrise;
     DateTime effectiveSunset = sunset;
 
     // Handle previous day logic if before sunrise
-    if (dateTime.isBefore(sunrise)) {
+    if (targetUtc.isBefore(sunrise)) {
       final prevDate = dateTime.subtract(const Duration(days: 1));
       final prevInfo = await _ephemerisService.getSunriseSunset(
         date: prevDate,
@@ -138,8 +143,8 @@ class GowriPanchangamService {
       }
     }
 
-    if (dateTime.isAfter(effectiveSunset) ||
-        dateTime.isBefore(effectiveSunrise)) {
+    if (targetUtc.isAfter(effectiveSunset) ||
+        targetUtc.isBefore(effectiveSunrise)) {
       // Nighttime
       final nextDate = effectiveSunrise.add(const Duration(days: 1));
       final nextInfo = await _ephemerisService.getSunriseSunset(
@@ -152,7 +157,7 @@ class GowriPanchangamService {
 
       final nightDuration = nextSunrise.difference(effectiveSunset);
       final segmentLength = nightDuration.inMicroseconds / 8;
-      final timeSinceSunset = dateTime
+      final timeSinceSunset = targetUtc
           .difference(effectiveSunset)
           .inMicroseconds;
       final segmentIndex = (timeSinceSunset / segmentLength).floor();
@@ -182,7 +187,7 @@ class GowriPanchangamService {
       // Daytime
       final dayDuration = effectiveSunset.difference(effectiveSunrise);
       final segmentLength = dayDuration.inMicroseconds / 8;
-      final timeSinceSunrise = dateTime
+      final timeSinceSunrise = targetUtc
           .difference(effectiveSunrise)
           .inMicroseconds;
       final segmentIndex = (timeSinceSunrise / segmentLength).floor();

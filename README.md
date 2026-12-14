@@ -55,7 +55,7 @@ These remain part of this fork, but are no longer fork-exclusive:
 - **🧵 Isolate-Safe Background Execution**: `JyotishCompute.run` maintains a persistent, queue-serialized worker isolate so heavy Swiss Ephemeris C-FFI calculations never race on global C state.
 - **🌐 Runtime Timezone Updates**: Load IANA `.tzf` timezone data at runtime via `Jyotish.loadTimezoneDatabase(bytes)`.
 - **🌊 Lazy Dasha Streams**: `streamVimshottariDasha` streams micro-periods memory-efficiently.
-- **🎨 Custom Chart Rendering**: Dynamic SVG generation (`toSVG()`) and `CustomPainter` widgets (`chart_renderer.dart`, `chart_svg_renderer.dart`) for North and South Indian style charts.
+- **🎨 Custom Chart Rendering**: Dynamic SVG generation (`toSVG()`) and `CustomPainter` widgets (`chart_renderer.dart`, `chart_svg_renderer.dart`) for North Indian, South Indian, East Indian (Bengali/Odia), and 360° Circular/KP wheel charts.
 - **⏰ Vedic Clocks**: Gregorian time to Ghati, Vighati, Lipta, and Prana since sunrise (`vedic_clock.dart`, `vedic_time.dart`), with digital and `CustomPainter` analog Flutter clock widgets.
 
 </details>

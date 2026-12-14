@@ -1,6 +1,7 @@
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/muhurta/muhurta.dart';
 import 'package:jyotish/src/models/planet.dart';
+import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// Service for calculating Hora (Planetary Hours).
@@ -48,11 +49,15 @@ class HoraService {
 
     // Determine if we should consider the previous day's sunrise
     // (e.g. if time is 2 AM, it's before sunrise, so part of previous "day" night)
+    final targetUtc = AstrologyTimeService.toUtc(
+      dateTime,
+      timezoneId: location.timezone,
+    );
     DateTime effectiveSunrise = sunrise;
     DateTime effectiveSunset = sunset;
 
     // Check if the input time is before today's sunrise
-    if (dateTime.isBefore(sunrise)) {
+    if (targetUtc.isBefore(sunrise)) {
       final prevDate = dateTime.subtract(const Duration(days: 1));
       final prevSunriseSunset = await _ephemerisService.getSunriseSunset(
         date: prevDate,
@@ -63,13 +68,13 @@ class HoraService {
         effectiveSunrise = prevSunriseSunset.$1!;
         effectiveSunset = prevSunriseSunset.$2!;
       }
-    } else if (dateTime.isAfter(sunset)) {
+    } else if (targetUtc.isAfter(sunset)) {
       // If after sunset, we might need next day's sunrise for night duration calculation
       // But effective (start) sunrise is still today's sunrise
     }
 
     return _calculateHoraForTime(
-      dateTime,
+      targetUtc,
       effectiveSunrise,
       effectiveSunset,
       location,

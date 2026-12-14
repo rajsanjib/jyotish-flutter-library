@@ -7,6 +7,7 @@ import 'package:jyotish/src/models/planet.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
 import 'package:jyotish/src/analysis/divisional_chart_service.dart';
 import 'package:jyotish/src/analysis/graha_yuddha_service.dart';
+import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// The five friendship classes used by Saptavargaja Bala (BPHS Ch. 27).
@@ -29,6 +30,21 @@ enum _SaptavargajaClass { greatFriend, friend, neutral, enemy, greatEnemy }
 class ShadbalaService {
   ShadbalaService(this._ephemerisService);
   final EphemerisService _ephemerisService;
+
+  GeographicLocation _chartLocation(VedicChart chart) => GeographicLocation(
+    latitude: chart.latitude,
+    longitude: chart.longitudeCoord,
+    altitude: chart.altitude,
+    timezone: chart.timezone,
+  );
+
+  DateTime _chartLocalDate(VedicChart chart) {
+    if (chart.timezone != null && chart.dateTime.isUtc) {
+      return AstrologyTimeService.utcToLocal(chart.dateTime, chart.timezone!);
+    }
+    return chart.dateTime;
+  }
+
   final DivisionalChartService _divisionalChartService =
       DivisionalChartService();
 
@@ -564,14 +580,11 @@ class ShadbalaService {
     if (planet == Planet.mercury) return 60.0;
 
     // Get accurate sunrise/sunset times for the location
-    final location = GeographicLocation(
-      latitude: chart.latitude,
-      longitude: chart.longitudeCoord,
-      altitude: chart.altitude,
-    );
+    final location = _chartLocation(chart);
+    final localDate = _chartLocalDate(chart);
 
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
-      date: chart.dateTime,
+      date: localDate,
       location: location,
       hinduRising: true,
     );
@@ -701,12 +714,8 @@ class ShadbalaService {
     // Day (Sunrise-Sunset): 1st 1/3 Mercury, 2nd 1/3 Sun, 3rd 1/3 Saturn
     // Night (Sunset-Sunrise): 1st 1/3 Moon, 2nd 1/3 Venus, 3rd 1/3 Mars
 
-    final date = chart.dateTime;
-    final location = GeographicLocation(
-      latitude: chart.latitude,
-      longitude: chart.longitudeCoord,
-      altitude: chart.altitude,
-    );
+    final date = _chartLocalDate(chart);
+    final location = _chartLocation(chart);
 
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
       date: date,
@@ -834,14 +843,11 @@ class ShadbalaService {
     final dateTime = chart.dateTime;
 
     // Get sunrise time for the location
-    final location = GeographicLocation(
-      latitude: chart.latitude,
-      longitude: chart.longitudeCoord,
-      altitude: chart.altitude,
-    );
+    final location = _chartLocation(chart);
+    final localDate = _chartLocalDate(chart);
 
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
-      date: dateTime,
+      date: localDate,
       location: location,
       hinduRising: true,
     );
@@ -885,11 +891,7 @@ class ShadbalaService {
     final sunInfo = chart.getPlanet(Planet.sun);
     if (sunInfo == null) return 0.0;
 
-    final location = GeographicLocation(
-      latitude: chart.latitude,
-      longitude: chart.longitudeCoord,
-      altitude: chart.altitude,
-    );
+    final location = _chartLocation(chart);
 
     // Calculate the month lord dynamically
     final monthLord = await _getDynamicMonthLord(
@@ -1117,15 +1119,12 @@ class ShadbalaService {
   /// Hora Bala: 60 virupas for the current Hora (planetary hour) lord.
   /// Each day is divided into 24 Horas (12 daytime + 12 nighttime).
   Future<double> _calculateHoraBala(Planet planet, VedicChart chart) async {
-    final location = GeographicLocation(
-      latitude: chart.latitude,
-      longitude: chart.longitudeCoord,
-      altitude: chart.altitude,
-    );
+    final location = _chartLocation(chart);
+    final localDate = _chartLocalDate(chart);
 
     // Get sunrise and sunset for accurate Hora calculation
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
-      date: chart.dateTime,
+      date: localDate,
       location: location,
       hinduRising: true,
     );

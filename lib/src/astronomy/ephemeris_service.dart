@@ -458,8 +458,10 @@ class EphemerisService {
         final DateTime searchStart;
         if (searchFromExactTime) {
           searchStart = date.isUtc ? date : date.toUtc();
-        } else {
+        } else if (location.timezone != null) {
           searchStart = DateTime(date.year, date.month, date.day);
+        } else {
+          searchStart = DateTime.utc(date.year, date.month, date.day);
         }
         final julianDay = _dateTimeToJulianDay(
           searchStart,

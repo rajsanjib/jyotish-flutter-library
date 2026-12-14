@@ -79,7 +79,9 @@ class VedicTime {
     })
     getSunriseSunset,
   }) async {
-    final utcTime = time.toUtc();
+    final utcTime = (!time.isUtc && location.timezone != null)
+        ? AstrologyTimeService.localToUtc(time, location.timezone!)
+        : time.toUtc();
 
     // 1. Fetch sunrise for today
     final (srTodayVal, _) = await getSunriseSunset(

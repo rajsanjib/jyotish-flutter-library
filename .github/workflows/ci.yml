@@ -14,7 +14,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install system dependencies (Swiss Ephemeris on Linux)
         run: |
@@ -52,7 +52,7 @@ jobs:
       TZ: Asia/Kolkata
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build swisseph.dll from aloistr/swisseph
         shell: pwsh

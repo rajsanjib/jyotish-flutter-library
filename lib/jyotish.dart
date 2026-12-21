@@ -71,6 +71,9 @@ export 'package:jyotish/src/analysis/ghaat_chakra_service.dart';
 export 'package:jyotish/src/analysis/numerology_service.dart';
 export 'package:jyotish/src/analysis/remedies_service.dart';
 export 'package:jyotish/src/analysis/shubh_ghadi_service.dart';
+export 'package:jyotish/src/analysis/mundane_service.dart';
+export 'package:jyotish/src/analysis/yoga_rule_engine.dart';
+export 'package:jyotish/src/analysis/batch_research_service.dart';
 
 // Panchanga
 export 'package:jyotish/src/models/vedic_chart.dart';
@@ -105,6 +108,9 @@ export 'package:jyotish/src/systems/shadbala_service.dart';
 export 'package:jyotish/src/systems/ayurdaya_service.dart';
 export 'package:jyotish/src/systems/lal_kitab.dart';
 export 'package:jyotish/src/systems/lal_kitab_service.dart';
+export 'package:jyotish/src/systems/sphuta_service.dart';
+export 'package:jyotish/src/systems/dasha_applicability_service.dart';
+export 'package:jyotish/src/systems/extended_dasha_service.dart';
 
 // Muhurta
 export 'package:jyotish/src/muhurta/muhurta.dart';
@@ -131,6 +137,7 @@ export 'package:jyotish/src/transit/special_transit_service.dart';
 export 'package:jyotish/src/transit/gochara_vedha_service.dart';
 export 'package:jyotish/src/transit/sarvatobhadra.dart' hide VedhaSeverity;
 export 'package:jyotish/src/transit/sarvatobhadra_service.dart';
+export 'package:jyotish/src/transit/classical_chakras_service.dart';
 
 // Strength
 export 'package:jyotish/src/strength/relationship.dart';

@@ -62,6 +62,12 @@ enum DivisionalChartType {
   /// D60 - Shashtiamsa (Past Life/Karma)
   d60('D60', 'Shashtiamsa', 'Past Life', 60),
 
+  /// D81 - Navamsha-Navamsha (D9 × D9 deep sub-divisional karma)
+  d81('D81', 'Navamsha-Navamsha', 'Soul Refinement', 81),
+
+  /// D108 - Ashtottaramsha (D9 × D12 ultra-fine divisional chart)
+  d108('D108', 'Ashtottaramsha', 'Ultra-Fine Destiny', 108),
+
   /// D150 - Nadi Amsa (Micro-level destiny/Past Life Karma)
   d150('D150', 'Nadi Amsa', 'Micro Destiny', 150),
 

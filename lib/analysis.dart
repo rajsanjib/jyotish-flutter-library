@@ -23,3 +23,6 @@ export 'package:jyotish/src/analysis/ghaat_chakra_service.dart';
 export 'package:jyotish/src/analysis/numerology_service.dart';
 export 'package:jyotish/src/analysis/remedies_service.dart';
 export 'package:jyotish/src/analysis/shubh_ghadi_service.dart';
+export 'package:jyotish/src/analysis/mundane_service.dart';
+export 'package:jyotish/src/analysis/yoga_rule_engine.dart';
+export 'package:jyotish/src/analysis/batch_research_service.dart';

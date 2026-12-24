@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jyotish Panchang — Daily Vedic Almanac (New Delhi)</title>
+  <meta name="description" content="Lightweight cosmic-themed Daily Vedic Panchang & Muhurta almanac for New Delhi, powered by the jyotish Swiss Ephemeris library.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="#top" class="brand">
+        <div class="brand-orbit">ॐ</div>
+        <div>
+          <span class="brand-title">Jyotish Panchang</span>
+          <span class="brand-sub">Daily Vedic Almanac • Swiss Ephemeris</span>
+        </div>
+      </a>
+
+      <div class="header-controls">
+        <div class="city-picker">
+          <input id="city-search" type="search" class="city-search" placeholder="Search city / state..." aria-label="Filter cities">
+          <select id="city-select" class="city-select" aria-label="Select City">
+            <option value="new-delhi">New Delhi, Delhi</option>
+          </select>
+        </div>
+        <button id="prev-day" class="btn" title="Previous Day">&larr; Prev</button>
+        <input id="date-picker" type="date" class="date-input" aria-label="Select Panchang Date">
+        <button id="today-btn" class="btn btn-gold">Today</button>
+        <button id="next-day" class="btn" title="Next Day">Next &rarr;</button>
+        <button id="theme-toggle" class="btn" aria-label="Toggle theme">Theme</button>
+        <a href="https://github.com/SV-stark/jyotish-flutter-library-fork" target="_blank" rel="noopener noreferrer" class="btn">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <div class="location-pill" id="location-pill">New Delhi, India • 28.61°N, 77.21°E • IST (UTC+05:30)</div>
+          <h1 id="selected-date-heading">Loading Panchang...</h1>
+          <p class="hero-meta" id="samvatsara-meta">Powered by jyotish-flutter-library-fork</p>
+        </div>
+      </div>
+
+      <div class="sun-strip" id="sun-strip"></div>
+    </section>
+
+    <h2 class="section-heading">Panchang Core Elements</h2>
+    <section class="grid-2" id="core-grid"></section>
+
+    <h2 class="section-heading">Muhurta &amp; Daily Timings</h2>
+    <section class="grid-2" id="muhurta-grid"></section>
+
+    <h2 class="section-heading">Day &amp; Night Schedules</h2>
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="choghadiya">Choghadiya</button>
+        <button class="tab-btn" data-tab="hora">Planetary Hora</button>
+        <button class="tab-btn" data-tab="panchaka">Panchaka Rahita</button>
+        <button class="tab-btn" data-tab="udaya">Udaya Lagna</button>
+      </div>
+      <div id="schedule-panel" class="table-wrap"></div>
+    </section>
+
+    <h2 class="section-heading">Special Yogas &amp; Classical Indicators</h2>
+    <section class="grid-2" id="extras-grid"></section>
+
+    <footer class="site-footer">
+      <div>
+        Calculated with <a href="https://github.com/SV-stark/jyotish-flutter-library-fork" target="_blank" rel="noopener noreferrer">jyotish</a> (Swiss Ephemeris • Lahiri Ayanamsa).
+      </div>
+      <div id="generated-meta">Default Place: New Delhi, India</div>
+    </footer>
+  </main>
+
+  <script src="app.js?v=2"></script>
+</body>
+</html>

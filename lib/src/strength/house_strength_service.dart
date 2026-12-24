@@ -1,15 +1,35 @@
+import 'dart:isolate';
+
 import 'package:jyotish/src/models/planet.dart';
 import 'package:jyotish/src/models/rashi.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
 import 'package:jyotish/src/models/divisional_chart_type.dart';
 import 'package:jyotish/src/strength/house_strength.dart';
+import 'package:jyotish/src/strength/relationship.dart';
 import 'package:jyotish/src/systems/shadbala_service.dart';
 import 'package:jyotish/src/analysis/divisional_chart_service.dart';
 
 class HouseStrengthService {
   HouseStrengthService(this._shadbalaService);
-  final ShadbalaService _shadbalaService;
-  final DivisionalChartService _divisionalChartService = DivisionalChartService();
+  final ShadbalaService? _shadbalaService;
+  final DivisionalChartService _divisionalChartService =
+      DivisionalChartService();
+
+  /// Calculates Vimsopaka Bala asynchronously using an isolate.
+  Future<Map<Planet, VimsopakaBalaResult>> calculateVimsopakaBalaAsync(
+    VedicChart chart,
+  ) async {
+    return Isolate.run(() => _calculateVimsopakaBalaStatic(chart));
+  }
+
+  static Map<Planet, VimsopakaBalaResult> _calculateVimsopakaBalaStatic(
+    VedicChart chart,
+  ) {
+    // Note: HouseStrengthService(null) is fine because calculateVimsopakaBala
+    // only uses divisional chart service.
+    final service = HouseStrengthService(null);
+    return service.calculateVimsopakaBala(chart);
+  }
 
   static const Map<int, KendraType> _houseToKendraType = {
     1: KendraType.kendra,
@@ -33,7 +53,13 @@ class HouseStrengthService {
   };
 
   Future<Map<int, EnhancedBhavaBalaResult>> calculateEnhancedBhavaBala(
-      VedicChart chart) async {
+    VedicChart chart,
+  ) async {
+    if (_shadbalaService == null) {
+      throw StateError(
+        'ShadbalaService must be provided to calculate Bhava Bala',
+      );
+    }
     final shadbala = await _shadbalaService.calculateShadbala(chart);
     final vimsopakaBala = calculateVimsopakaBala(chart);
     final results = <int, EnhancedBhavaBalaResult>{};
@@ -43,9 +69,14 @@ class HouseStrengthService {
       final kendradiStrength = _kendraStrengthValues[kendraType]!;
       final lordStrength = _getHouseLordStrength(chart, house, shadbala);
       final drishtiStrength = _calculateBhavaDrishtiStrength(chart, house);
-      final vimsopakaStrength = _getHouseVimsopakaStrength(chart, house, vimsopakaBala);
+      final vimsopakaStrength = _getHouseVimsopakaStrength(
+        chart,
+        house,
+        vimsopakaBala,
+      );
 
-      final totalStrength = lordStrength + kendradiStrength + drishtiStrength + vimsopakaStrength;
+      final totalStrength =
+          lordStrength + kendradiStrength + drishtiStrength + vimsopakaStrength;
       final category = _getEnhancedCategory(totalStrength);
 
       results[house] = EnhancedBhavaBalaResult(
@@ -63,10 +94,18 @@ class HouseStrengthService {
     return results;
   }
 
-  double _getHouseLordStrength(VedicChart chart, int house, Map<Planet, ShadbalaResult> shadbala) {
+  double _getHouseLordStrength(
+    VedicChart chart,
+    int house,
+    Map<Planet, ShadbalaResult> shadbala,
+  ) {
     final lord = _getHouseLord(chart, house);
     final lordBala = shadbala[lord];
-    return lordBala?.totalBala ?? 0.0;
+    if (lordBala == null) return 0.0;
+    final minReq = lordBala.minimumRequired > 0
+        ? lordBala.minimumRequired
+        : 390.0;
+    return (lordBala.totalBala / minReq * 60.0).clamp(0.0, 60.0);
   }
 
   Planet _getHouseLord(VedicChart chart, int houseNumber) {
@@ -100,7 +139,9 @@ class HouseStrengthService {
 
   double _calculateBhavaDrishtiStrength(VedicChart chart, int house) {
     var strength = 0.0;
-    final houseCusp = (chart.ascendant + (house - 1) * 30) % 360;
+    final houseCusp = (house >= 1 && house <= chart.houses.cusps.length)
+        ? chart.houses.cusps[house - 1]
+        : (chart.ascendant + (house - 1) * 30) % 360;
 
     for (final entry in chart.planets.entries) {
       final planet = entry.key;
@@ -108,7 +149,7 @@ class HouseStrengthService {
 
       if (Planet.lunarNodes.contains(planet)) continue;
 
-      final angle = (planetInfo.longitude - houseCusp + 360) % 360;
+      final angle = (houseCusp - planetInfo.longitude + 360) % 360;
       final aspectStrength = _calculateAspectStrength(angle);
 
       if (_isBenefic(planet)) {
@@ -133,12 +174,19 @@ class HouseStrengthService {
   }
 
   bool _isBenefic(Planet planet) {
-    return [Planet.jupiter, Planet.venus, Planet.moon, Planet.mercury]
-        .contains(planet);
+    return [
+      Planet.jupiter,
+      Planet.venus,
+      Planet.moon,
+      Planet.mercury,
+    ].contains(planet);
   }
 
   double _getHouseVimsopakaStrength(
-      VedicChart chart, int house, Map<Planet, VimsopakaBalaResult> vimsopakaBala) {
+    VedicChart chart,
+    int house,
+    Map<Planet, VimsopakaBalaResult> vimsopakaBala,
+  ) {
     final lord = _getHouseLord(chart, house);
     final vimsopaka = vimsopakaBala[lord];
     if (vimsopaka == null) return 0.0;
@@ -154,6 +202,12 @@ class HouseStrengthService {
     return EnhancedBhavaStrengthCategory.atiKrishna;
   }
 
+  /// Calculates Vimsopaka Bala (Planetary Strength based on 6 Varga charts).
+  ///
+  /// Vimsopaka Bala is a system of assigning strength to planets based on their
+  /// dignity in the D1, D2, D3, D9, D12, and D30 charts.
+  ///
+  /// Returns a map of planets to their Vimsopaka results.
   Map<Planet, VimsopakaBalaResult> calculateVimsopakaBala(VedicChart chart) {
     final results = <Planet, VimsopakaBalaResult>{};
 
@@ -171,8 +225,12 @@ class HouseStrengthService {
       if (Planet.lunarNodes.contains(planet)) continue;
 
       final vargaScore = _calculateVargaScore(planet, chart, relevantCharts);
-      final sambandhaScore = _calculateSambandhaScore(planet, chart, relevantCharts);
-      final totalScore = (vargaScore * sambandhaScore / 20.0).clamp(5.0, 20.0);
+      final sambandhaScore = _calculateSambandhaScore(
+        planet,
+        chart,
+        relevantCharts,
+      );
+      final totalScore = (vargaScore * sambandhaScore / 20.0).clamp(0.0, 20.0);
       final category = _getVimsopakaCategory(totalScore);
 
       results[planet] = VimsopakaBalaResult(
@@ -188,7 +246,10 @@ class HouseStrengthService {
   }
 
   double _calculateVargaScore(
-      Planet planet, VedicChart chart, List<DivisionalChartType> charts) {
+    Planet planet,
+    VedicChart chart,
+    List<DivisionalChartType> charts,
+  ) {
     var totalWeight = 0.0;
     var weightedScore = 0.0;
 
@@ -196,7 +257,10 @@ class HouseStrengthService {
       final weight = chartType.vimsopakaWeight;
       if (weight <= 0) continue;
 
-      final vargaChart = _divisionalChartService.calculateDivisionalChart(chart, chartType);
+      final vargaChart = _divisionalChartService.calculateDivisionalChart(
+        chart,
+        chartType,
+      );
 
       final planetInfo = vargaChart.getPlanet(planet);
       if (planetInfo == null) continue;
@@ -213,23 +277,29 @@ class HouseStrengthService {
     return switch (dignity) {
       PlanetaryDignity.exalted => 20.0,
       PlanetaryDignity.moolaTrikona => 18.0,
-      PlanetaryDignity.ownSign => 18.0,
-      PlanetaryDignity.greatFriend => 15.0,
-      PlanetaryDignity.friendSign => 10.0,
-      PlanetaryDignity.neutralSign => 8.0,
-      PlanetaryDignity.enemySign => 5.0,
-      PlanetaryDignity.greatEnemy => 3.0,
-      PlanetaryDignity.debilitated => 1.0,
+      PlanetaryDignity.ownSign => 15.0,
+      PlanetaryDignity.greatFriend => 10.0,
+      PlanetaryDignity.friendSign => 7.0,
+      PlanetaryDignity.neutralSign => 5.0,
+      PlanetaryDignity.enemySign => 4.0,
+      PlanetaryDignity.greatEnemy => 2.0,
+      PlanetaryDignity.debilitated => 0.0,
     };
   }
 
   double _calculateSambandhaScore(
-      Planet planet, VedicChart chart, List<DivisionalChartType> charts) {
+    Planet planet,
+    VedicChart chart,
+    List<DivisionalChartType> charts,
+  ) {
     var totalScore = 0.0;
     var count = 0;
 
     for (final chartType in charts) {
-      final vargaChart = _divisionalChartService.calculateDivisionalChart(chart, chartType);
+      final vargaChart = _divisionalChartService.calculateDivisionalChart(
+        chart,
+        chartType,
+      );
 
       final planetInfo = vargaChart.getPlanet(planet);
       if (planetInfo == null) continue;
@@ -277,34 +347,12 @@ class HouseStrengthService {
 
   PlanetaryFriendship _getFriendshipLevel(Planet planet1, Planet planet2) {
     if (planet1 == planet2) return PlanetaryFriendship.own;
-
-    const naturalFriends = {
-      Planet.sun: [Planet.moon, Planet.mars, Planet.jupiter],
-      Planet.moon: [Planet.sun, Planet.mercury, Planet.venus],
-      Planet.mars: [Planet.sun, Planet.moon, Planet.jupiter],
-      Planet.mercury: [Planet.sun, Planet.venus],
-      Planet.jupiter: [Planet.sun, Planet.moon, Planet.mars],
-      Planet.venus: [Planet.mercury, Planet.saturn],
-      Planet.saturn: [Planet.mercury, Planet.venus],
+    final rel = RelationshipCalculator.naturalRelationships[planet1]?[planet2];
+    return switch (rel) {
+      RelationshipType.friend => PlanetaryFriendship.friend,
+      RelationshipType.enemy => PlanetaryFriendship.enemy,
+      _ => PlanetaryFriendship.neutral,
     };
-
-    const naturalEnemies = {
-      Planet.sun: [Planet.venus, Planet.saturn],
-      Planet.moon: [], // Moon has no natural enemies
-      Planet.mars: [Planet.mercury],
-      Planet.mercury: [Planet.moon],
-      Planet.jupiter: [Planet.mercury, Planet.venus],
-      Planet.venus: [Planet.sun, Planet.moon],
-      Planet.saturn: [Planet.sun, Planet.moon, Planet.mars],
-    };
-
-    final p1Friends = naturalFriends[planet1] ?? [];
-    final p1Enemies = naturalEnemies[planet1] ?? [];
-
-    if (p1Friends.contains(planet2)) return PlanetaryFriendship.friend;
-    if (p1Enemies.contains(planet2)) return PlanetaryFriendship.enemy;
-
-    return PlanetaryFriendship.neutral;
   }
 
   VimsopakaCategory _getVimsopakaCategory(double score) {
@@ -317,7 +365,9 @@ class HouseStrengthService {
     return VimsopakaCategory.sangatDurga;
   }
 
-  HouseStrengthSummary getHouseStrengthSummary(Map<int, EnhancedBhavaBalaResult> results) {
+  HouseStrengthSummary getHouseStrengthSummary(
+    Map<int, EnhancedBhavaBalaResult> results,
+  ) {
     var totalStrength = 0.0;
     var strongest = 1;
     var weakest = 1;
@@ -341,7 +391,7 @@ class HouseStrengthService {
 
     return HouseStrengthSummary(
       houseResults: results,
-      averageStrength: totalStrength / 12,
+      averageStrength: results.isEmpty ? 0.0 : totalStrength / results.length,
       strongestHouse: strongest,
       weakestHouse: weakest,
     );

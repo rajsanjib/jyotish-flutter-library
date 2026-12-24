@@ -1,6 +1,7 @@
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/muhurta/muhurta.dart';
 import 'package:jyotish/src/models/planet.dart';
+import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// Service for calculating Hora (Planetary Hours).
@@ -36,6 +37,7 @@ class HoraService {
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
       date: dateTime,
       location: location,
+      hinduRising: true,
     );
 
     final sunrise = sunriseSunset.$1;
@@ -47,27 +49,36 @@ class HoraService {
 
     // Determine if we should consider the previous day's sunrise
     // (e.g. if time is 2 AM, it's before sunrise, so part of previous "day" night)
+    final targetUtc = AstrologyTimeService.toUtc(
+      dateTime,
+      timezoneId: location.timezone,
+    );
     DateTime effectiveSunrise = sunrise;
     DateTime effectiveSunset = sunset;
 
     // Check if the input time is before today's sunrise
-    if (dateTime.isBefore(sunrise)) {
+    if (targetUtc.isBefore(sunrise)) {
       final prevDate = dateTime.subtract(const Duration(days: 1));
       final prevSunriseSunset = await _ephemerisService.getSunriseSunset(
         date: prevDate,
         location: location,
+        hinduRising: true,
       );
       if (prevSunriseSunset.$1 != null && prevSunriseSunset.$2 != null) {
         effectiveSunrise = prevSunriseSunset.$1!;
         effectiveSunset = prevSunriseSunset.$2!;
       }
-    } else if (dateTime.isAfter(sunset)) {
+    } else if (targetUtc.isAfter(sunset)) {
       // If after sunset, we might need next day's sunrise for night duration calculation
       // But effective (start) sunrise is still today's sunrise
     }
 
     return _calculateHoraForTime(
-        dateTime, effectiveSunrise, effectiveSunset, location);
+      targetUtc,
+      effectiveSunrise,
+      effectiveSunset,
+      location,
+    );
   }
 
   /// Calculates the specific Hora for a given time relative to sunrise/sunset.
@@ -89,6 +100,7 @@ class HoraService {
       final nextSunriseSunset = await _ephemerisService.getSunriseSunset(
         date: nextDate,
         location: location,
+        hinduRising: true,
       );
       nextSunrise =
           nextSunriseSunset.$1 ?? sunrise.add(const Duration(hours: 24));
@@ -102,6 +114,7 @@ class HoraService {
       final prevSunriseSunset = await _ephemerisService.getSunriseSunset(
         date: prevDate,
         location: location,
+        hinduRising: true,
       );
       // Re-assign sunrise/sunset to represent the previous day
       if (prevSunriseSunset.$1 != null && prevSunriseSunset.$2 != null) {
@@ -112,7 +125,10 @@ class HoraService {
       // Daytime
       final nextDate = sunrise.add(const Duration(days: 1));
       final nextSunriseSunset = await _ephemerisService.getSunriseSunset(
-          date: nextDate, location: location);
+        date: nextDate,
+        location: location,
+        hinduRising: true,
+      );
       nextSunrise =
           nextSunriseSunset.$1 ?? sunrise.add(const Duration(hours: 24));
     }
@@ -126,7 +142,7 @@ class HoraService {
     final dayLord = _getDayLord(weekday);
 
     // Find index of day lord in chaldean sequence
-    int startIndex = chaldeanOrder.indexOf(dayLord);
+    final int startIndex = chaldeanOrder.indexOf(dayLord);
 
     if (isDaytime) {
       final dayDuration = sunset.difference(sunrise);
@@ -137,10 +153,12 @@ class HoraService {
       final currentHoraIndex = (startIndex + horaIndex) % 7;
       final lord = chaldeanOrder[currentHoraIndex];
 
-      final startTime =
-          sunrise.add(Duration(microseconds: (horaLength * horaIndex).round()));
-      final endTime = sunrise
-          .add(Duration(microseconds: (horaLength * (horaIndex + 1)).round()));
+      final startTime = sunrise.add(
+        Duration(microseconds: (horaLength * horaIndex).round()),
+      );
+      final endTime = sunrise.add(
+        Duration(microseconds: (horaLength * (horaIndex + 1)).round()),
+      );
 
       return HoraPeriod(
         lord: lord,
@@ -167,10 +185,12 @@ class HoraService {
       final currentHoraIndex = (nightStartLordIndex + horaIndex) % 7;
       final lord = chaldeanOrder[currentHoraIndex];
 
-      final startTime =
-          sunset.add(Duration(microseconds: (horaLength * horaIndex).round()));
-      final endTime = sunset
-          .add(Duration(microseconds: (horaLength * (horaIndex + 1)).round()));
+      final startTime = sunset.add(
+        Duration(microseconds: (horaLength * horaIndex).round()),
+      );
+      final endTime = sunset.add(
+        Duration(microseconds: (horaLength * (horaIndex + 1)).round()),
+      );
 
       return HoraPeriod(
         lord: lord,
@@ -191,10 +211,11 @@ class HoraService {
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
       date: date,
       location: location,
+      hinduRising: true,
     );
 
-    var sunrise = sunriseSunset.$1;
-    var sunset = sunriseSunset.$2;
+    final sunrise = sunriseSunset.$1;
+    final sunset = sunriseSunset.$2;
 
     if (sunrise == null || sunset == null) return [];
 
@@ -221,18 +242,22 @@ class HoraService {
       final lordIndex = (startIndex + i) % 7;
       final lord = chaldeanOrder[lordIndex];
 
-      final start =
-          sunrise.add(Duration(microseconds: (dayHoraLength * i).round()));
-      final end = sunrise
-          .add(Duration(microseconds: (dayHoraLength * (i + 1)).round()));
+      final start = sunrise.add(
+        Duration(microseconds: (dayHoraLength * i).round()),
+      );
+      final end = sunrise.add(
+        Duration(microseconds: (dayHoraLength * (i + 1)).round()),
+      );
 
-      horas.add(HoraPeriod(
-        lord: lord,
-        startTime: start,
-        endTime: end,
-        hourNumber: i + 1,
-        isDaytime: true,
-      ));
+      horas.add(
+        HoraPeriod(
+          lord: lord,
+          startTime: start,
+          endTime: end,
+          hourNumber: i + 1,
+          isDaytime: true,
+        ),
+      );
     }
 
     // 12 Nighttime Horas
@@ -245,18 +270,22 @@ class HoraService {
       final lordIndex = (nightStartIndex + i) % 7;
       final lord = chaldeanOrder[lordIndex];
 
-      final start =
-          sunset.add(Duration(microseconds: (nightHoraLength * i).round()));
-      final end = sunset
-          .add(Duration(microseconds: (nightHoraLength * (i + 1)).round()));
+      final start = sunset.add(
+        Duration(microseconds: (nightHoraLength * i).round()),
+      );
+      final end = sunset.add(
+        Duration(microseconds: (nightHoraLength * (i + 1)).round()),
+      );
 
-      horas.add(HoraPeriod(
-        lord: lord,
-        startTime: start,
-        endTime: end,
-        hourNumber: i + 1,
-        isDaytime: false,
-      ));
+      horas.add(
+        HoraPeriod(
+          lord: lord,
+          startTime: start,
+          endTime: end,
+          hourNumber: i + 1,
+          isDaytime: false,
+        ),
+      );
     }
 
     return horas;

@@ -4,6 +4,19 @@ import 'package:jyotish/src/models/vedic_chart.dart';
 import 'package:jyotish/src/systems/tajaka.dart';
 
 class TajakaService {
+  const TajakaService();
+
+  /// Calculates the 14 standard Tajaka Sahams for an annual chart.
+  Map<String, double> calculateSahams(VedicChart annualChart) =>
+      _calculateSahams(annualChart);
+
+  /// Detects Tajaka yogas (Itthasala, Ishrafa) between two planets in an annual chart.
+  List<TajakaYoga> detectYogas(
+    VedicChart annualChart,
+    Planet planet1,
+    Planet planet2,
+  ) => _detectYogas(annualChart, planet1, planet2);
+
   TajakaEnhancement calculateTajakaEnhancements({
     required VedicChart natalChart,
     required VedicChart annualChart,
@@ -56,8 +69,8 @@ class TajakaService {
 
     // Daytime chart check
     // If Sun - Ascendant mod 360 is between 180 and 360, it's daytime.
-    double diff = (sunLon - ascLon + 360) % 360;
-    bool isDay = diff >= 180 && diff <= 360;
+    final double diff = (sunLon - ascLon + 360) % 360;
+    final bool isDay = diff >= 180 && diff <= 360;
 
     double calc(double a, double b, double c, bool reverseForNight) {
       if (reverseForNight && !isDay) {
@@ -89,17 +102,54 @@ class TajakaService {
     // Rog (Disease)
     sahams['Rog'] = calc(marsLon, satLon, ascLon, true);
     // Kali (Conflict)
-    sahams['Kali'] = calc(jupLon, marsLon, ascLon, true);
+    sahams['Kali'] = calc(satLon, marsLon, ascLon, true);
     // Labha (Gain)
     sahams['Labha'] = calc(jupLon, sunLon, ascLon, false); // No reverse
     // Karma (Action)
     sahams['Karma'] = calc(marsLon, mercLon, ascLon, true);
 
+    // Additional Sahams from Brihat Horoscope / Tajika Neelakanthi
+    final cusp2 = annualChart.houses.cusps.length > 1
+        ? annualChart.houses.cusps[1]
+        : (ascLon + 30) % 360;
+    final cusp9 = annualChart.houses.cusps.length > 8
+        ? annualChart.houses.cusps[8]
+        : (ascLon + 240) % 360;
+    final cusp11 = annualChart.houses.cusps.length > 10
+        ? annualChart.houses.cusps[10]
+        : (ascLon + 300) % 360;
+    final lord2Lon =
+        annualChart.planets[Rashi.fromLongitude(cusp2).lord]?.longitude ??
+        ascLon;
+    final lord9Lon =
+        annualChart.planets[Rashi.fromLongitude(cusp9).lord]?.longitude ??
+        ascLon;
+    final lord11Lon =
+        annualChart.planets[Rashi.fromLongitude(cusp11).lord]?.longitude ??
+        ascLon;
+
+    sahams['Mitra'] = calc(jupLon, mercLon, ascLon, true);
+    sahams['Jeevana'] = calc(satLon, jupLon, ascLon, true);
+    sahams['Karna'] = calc(marsLon, mercLon, ascLon, false);
+    sahams['Pardesha'] = calc(cusp9, lord9Lon, ascLon, true);
+    sahams['Dhana'] = calc(cusp2, lord2Lon, ascLon, true);
+    sahams['Vyabhichara'] = calc(venLon, sunLon, ascLon, true);
+    sahams['Vikalpa'] = calc(moonLon, marsLon, ascLon, true);
+    sahams['Vanijya'] = calc(mercLon, moonLon, ascLon, true);
+    sahams['Prema'] = calc(venLon, moonLon, ascLon, true);
+    sahams['Vyapara'] = calc(marsLon, mercLon, ascLon, true);
+    sahams['Shatru'] = calc(marsLon, satLon, ascLon, false);
+    sahams['Karavas'] = calc(sahams['Punya']!, satLon, ascLon, true);
+    sahams['VittiyaLabha'] = calc(cusp11, lord11Lon, ascLon, true);
+
     return sahams;
   }
 
   List<TajakaYoga> _detectYogas(
-      VedicChart annualChart, Planet munthesh, Planet varshesh) {
+    VedicChart annualChart,
+    Planet munthesh,
+    Planet varshesh,
+  ) {
     final yogas = <TajakaYoga>[];
 
     if (munthesh == varshesh) return yogas;
@@ -141,23 +191,27 @@ class TajakaService {
     if (distance < 15.0) {
       // Deepthamsha/Orb overlap
       if (isApp) {
-        yogas.add(TajakaYoga(
-          type: TajakaYogaType.itthasala,
-          planet1: varshesh,
-          planet2: munthesh,
-          isApplying: true,
-          interpretation:
-              'Applying Itthasala between Annual Lord ($varshesh) and Muntha Lord ($munthesh), showing impending success.',
-        ));
+        yogas.add(
+          TajakaYoga(
+            type: TajakaYogaType.itthasala,
+            planet1: varshesh,
+            planet2: munthesh,
+            isApplying: true,
+            interpretation:
+                'Applying Itthasala between Annual Lord ($varshesh) and Muntha Lord ($munthesh), showing impending success.',
+          ),
+        );
       } else {
-        yogas.add(TajakaYoga(
-          type: TajakaYogaType.ishrafa,
-          planet1: varshesh,
-          planet2: munthesh,
-          isApplying: false,
-          interpretation:
-              'Separating Ishrafa between Annual Lord and Muntha Lord. Past efforts indicated.',
-        ));
+        yogas.add(
+          TajakaYoga(
+            type: TajakaYogaType.ishrafa,
+            planet1: varshesh,
+            planet2: munthesh,
+            isApplying: false,
+            interpretation:
+                'Separating Ishrafa between Annual Lord and Muntha Lord. Past efforts indicated.',
+          ),
+        );
       }
     }
 

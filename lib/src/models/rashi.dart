@@ -15,10 +15,14 @@ enum Rashi {
   aquarius('Aquarius', 'Kumbha', 10),
   pisces('Pisces', 'Meena', 11);
 
-  const Rashi(this.name, this.sanskritName, this.number);
+  const Rashi(this.label, this.sanskritName, this.number);
 
-  /// English name of the sign
-  final String name;
+  /// Human-readable English name of the sign, for display only.
+  ///
+  /// Deliberately **not** called `name`: that would shadow the enum's own
+  /// `name` getter, so `Rashi.aries.name` would return 'Aries' instead of the
+  /// identifier 'aries'.  Use the identifier for persistence and matching.
+  final String label;
 
   /// Sanskrit name of the sign
   final String sanskritName;
@@ -28,13 +32,14 @@ enum Rashi {
 
   /// Returns the Rashi for a given longitude (0-360).
   static Rashi fromLongitude(double longitude) {
-    final idx = (longitude / 30).floor() % 12;
+    final norm = (longitude % 360.0 + 360.0) % 360.0;
+    final idx = (norm / 30).floor() % 12;
     return Rashi.values[idx];
   }
 
   /// Returns the Rashi for a given index (0-11).
   static Rashi fromIndex(int index) {
-    return Rashi.values[index % 12];
+    return Rashi.values[(index % 12 + 12) % 12];
   }
 
   /// Whether this is an odd sign (Aries, Gemini, etc.)
@@ -54,15 +59,15 @@ enum Rashi {
   /// - Sagittarius, Pisces  Jupiter
   /// - Capricorn, Aquarius  Saturn
   Planet get lord => switch (this) {
-        Rashi.aries || Rashi.scorpio => Planet.mars,
-        Rashi.taurus || Rashi.libra => Planet.venus,
-        Rashi.gemini || Rashi.virgo => Planet.mercury,
-        Rashi.cancer => Planet.moon,
-        Rashi.leo => Planet.sun,
-        Rashi.sagittarius || Rashi.pisces => Planet.jupiter,
-        Rashi.capricorn || Rashi.aquarius => Planet.saturn,
-      };
+    Rashi.aries || Rashi.scorpio => Planet.mars,
+    Rashi.taurus || Rashi.libra => Planet.venus,
+    Rashi.gemini || Rashi.virgo => Planet.mercury,
+    Rashi.cancer => Planet.moon,
+    Rashi.leo => Planet.sun,
+    Rashi.sagittarius || Rashi.pisces => Planet.jupiter,
+    Rashi.capricorn || Rashi.aquarius => Planet.saturn,
+  };
 
   @override
-  String toString() => name;
+  String toString() => label;
 }

@@ -1,5 +1,6 @@
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/muhurta/gowri_panchangam.dart';
+import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// Service for calculating Gowri Panchangam.
@@ -16,37 +17,37 @@ class GowriPanchangamService {
     7: [
       // Sunday
       GowriType.uthi, GowriType.amrit, GowriType.rogam, GowriType.labhamu,
-      GowriType.dhana, GowriType.soolai, GowriType.visham, GowriType.nirkku
+      GowriType.dhana, GowriType.soolai, GowriType.visham, GowriType.nirkku,
     ],
     1: [
       // Monday
       GowriType.amrit, GowriType.rogam, GowriType.labhamu, GowriType.dhana,
-      GowriType.soolai, GowriType.visham, GowriType.nirkku, GowriType.uthi
+      GowriType.soolai, GowriType.visham, GowriType.nirkku, GowriType.uthi,
     ],
     2: [
       // Tuesday
       GowriType.rogam, GowriType.labhamu, GowriType.dhana, GowriType.soolai,
-      GowriType.visham, GowriType.nirkku, GowriType.uthi, GowriType.amrit
+      GowriType.visham, GowriType.nirkku, GowriType.uthi, GowriType.amrit,
     ],
     3: [
       // Wednesday
       GowriType.labhamu, GowriType.dhana, GowriType.soolai, GowriType.visham,
-      GowriType.nirkku, GowriType.uthi, GowriType.amrit, GowriType.rogam
+      GowriType.nirkku, GowriType.uthi, GowriType.amrit, GowriType.rogam,
     ],
     4: [
       // Thursday
       GowriType.dhana, GowriType.soolai, GowriType.visham, GowriType.nirkku,
-      GowriType.uthi, GowriType.amrit, GowriType.rogam, GowriType.labhamu
+      GowriType.uthi, GowriType.amrit, GowriType.rogam, GowriType.labhamu,
     ],
     5: [
       // Friday
       GowriType.soolai, GowriType.visham, GowriType.nirkku, GowriType.uthi,
-      GowriType.amrit, GowriType.rogam, GowriType.labhamu, GowriType.dhana
+      GowriType.amrit, GowriType.rogam, GowriType.labhamu, GowriType.dhana,
     ],
     6: [
       // Saturday
       GowriType.visham, GowriType.nirkku, GowriType.uthi, GowriType.amrit,
-      GowriType.rogam, GowriType.labhamu, GowriType.dhana, GowriType.soolai
+      GowriType.rogam, GowriType.labhamu, GowriType.dhana, GowriType.soolai,
     ],
   };
 
@@ -82,7 +83,7 @@ class GowriPanchangamService {
       GowriType.dhana,
       GowriType.soolai,
       GowriType.visham,
-      GowriType.nirkku
+      GowriType.nirkku,
     ];
 
     // Determine Day Start Index
@@ -93,14 +94,14 @@ class GowriPanchangamService {
       3: GowriType.labhamu, // Wed
       4: GowriType.dhana, // Thu
       5: GowriType.soolai, // Fri
-      6: GowriType.visham // Sat
+      6: GowriType.visham, // Sat
     };
 
     final dayStartGowri = dayStarts[weekday];
-    int dayStartIndex = standardList.indexOf(dayStartGowri!);
+    final int dayStartIndex = standardList.indexOf(dayStartGowri!);
 
     // Night starts at (DayStart + 5) % 8  (6th item)
-    int nightStartIndex = (dayStartIndex + 5) % 8;
+    final int nightStartIndex = (dayStartIndex + 5) % 8;
 
     // Construct the sequence
     return List.generate(8, (i) => standardList[(nightStartIndex + i) % 8]);
@@ -114,39 +115,51 @@ class GowriPanchangamService {
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
       date: dateTime,
       location: location,
+      hinduRising: true,
     );
 
-    var sunrise = sunriseSunset.$1;
-    var sunset = sunriseSunset.$2;
+    final sunrise = sunriseSunset.$1;
+    final sunset = sunriseSunset.$2;
     if (sunrise == null || sunset == null) throw Exception('No sunrise data');
 
+    final targetUtc = AstrologyTimeService.toUtc(
+      dateTime,
+      timezoneId: location.timezone,
+    );
     DateTime effectiveSunrise = sunrise;
     DateTime effectiveSunset = sunset;
 
     // Handle previous day logic if before sunrise
-    if (dateTime.isBefore(sunrise)) {
+    if (targetUtc.isBefore(sunrise)) {
       final prevDate = dateTime.subtract(const Duration(days: 1));
       final prevInfo = await _ephemerisService.getSunriseSunset(
-          date: prevDate, location: location);
+        date: prevDate,
+        location: location,
+        hinduRising: true,
+      );
       if (prevInfo.$1 != null) {
         effectiveSunrise = prevInfo.$1!;
         effectiveSunset = prevInfo.$2!;
       }
     }
 
-    if (dateTime.isAfter(effectiveSunset) ||
-        dateTime.isBefore(effectiveSunrise)) {
+    if (targetUtc.isAfter(effectiveSunset) ||
+        targetUtc.isBefore(effectiveSunrise)) {
       // Nighttime
       final nextDate = effectiveSunrise.add(const Duration(days: 1));
       final nextInfo = await _ephemerisService.getSunriseSunset(
-          date: nextDate, location: location);
+        date: nextDate,
+        location: location,
+        hinduRising: true,
+      );
       final nextSunrise =
           nextInfo.$1 ?? effectiveSunrise.add(const Duration(hours: 24));
 
       final nightDuration = nextSunrise.difference(effectiveSunset);
       final segmentLength = nightDuration.inMicroseconds / 8;
-      final timeSinceSunset =
-          dateTime.difference(effectiveSunset).inMicroseconds;
+      final timeSinceSunset = targetUtc
+          .difference(effectiveSunset)
+          .inMicroseconds;
       final segmentIndex = (timeSinceSunset / segmentLength).floor();
 
       final adjustedIndex = segmentIndex >= 8 ? 7 : segmentIndex;
@@ -156,10 +169,12 @@ class GowriPanchangamService {
       final nightSequence = _getNightSequence(weekday);
       final type = nightSequence[adjustedIndex];
 
-      final startTime = effectiveSunset
-          .add(Duration(microseconds: (segmentLength * adjustedIndex).round()));
-      final endTime = effectiveSunset.add(Duration(
-          microseconds: (segmentLength * (adjustedIndex + 1)).round()));
+      final startTime = effectiveSunset.add(
+        Duration(microseconds: (segmentLength * adjustedIndex).round()),
+      );
+      final endTime = effectiveSunset.add(
+        Duration(microseconds: (segmentLength * (adjustedIndex + 1)).round()),
+      );
 
       return GowriPanchangamInfo(
         type: type,
@@ -172,18 +187,21 @@ class GowriPanchangamService {
       // Daytime
       final dayDuration = effectiveSunset.difference(effectiveSunrise);
       final segmentLength = dayDuration.inMicroseconds / 8;
-      final timeSinceSunrise =
-          dateTime.difference(effectiveSunrise).inMicroseconds;
+      final timeSinceSunrise = targetUtc
+          .difference(effectiveSunrise)
+          .inMicroseconds;
       final segmentIndex = (timeSinceSunrise / segmentLength).floor();
 
       final adjustedIndex = segmentIndex >= 8 ? 7 : segmentIndex;
       final weekday = effectiveSunrise.weekday;
       final type = _daySequences[weekday]![adjustedIndex];
 
-      final startTime = effectiveSunrise
-          .add(Duration(microseconds: (segmentLength * adjustedIndex).round()));
-      final endTime = effectiveSunrise.add(Duration(
-          microseconds: (segmentLength * (adjustedIndex + 1)).round()));
+      final startTime = effectiveSunrise.add(
+        Duration(microseconds: (segmentLength * adjustedIndex).round()),
+      );
+      final endTime = effectiveSunrise.add(
+        Duration(microseconds: (segmentLength * (adjustedIndex + 1)).round()),
+      );
 
       return GowriPanchangamInfo(
         type: type,

@@ -38,3 +38,73 @@ enum KumbhaChakraLevel {
   const KumbhaChakraLevel(this.description);
   final String description;
 }
+
+/// 28-fold Anandadi Yoga result for a weekday + 28-Nakshatra combination.
+class AnandadiYogaInfo {
+  const AnandadiYogaInfo({
+    required this.index,
+    required this.name,
+    required this.isAuspicious,
+  });
+
+  final int index;
+  final String name;
+  final bool isAuspicious;
+}
+
+/// Tamil Yoga classification.
+enum TamilYogaType {
+  amrita('Amrita', true),
+  siddha('Siddha', true),
+  marana('Marana', false);
+
+  const TamilYogaType(this.displayName, this.isAuspicious);
+  final String displayName;
+  final bool isAuspicious;
+}
+
+/// Jeevanama (vitality index) relative to Surya Nakshatra.
+enum JeevanamaLevel {
+  full('Full Life', 1.0),
+  half('Half Life', 0.5),
+  lifeless('Lifeless', 0.0);
+
+  const JeevanamaLevel(this.displayName, this.value);
+  final String displayName;
+  final double value;
+}
+
+/// Netrama (vision index) relative to Surya Nakshatra.
+enum NetramaLevel {
+  twoEyes('Two Eyes', 2),
+  oneEye('One Eye', 1),
+  blind('Blind', 0);
+
+  const NetramaLevel(this.displayName, this.eyes);
+  final String displayName;
+  final int eyes;
+}
+
+/// Residence of Bhadra (Vishti Karana) across the three realms.
+enum BhadravasaLocation {
+  prithvi('Prithvi (Earth)', false),
+  swarga('Swarga (Heaven)', true),
+  patala('Patala (Nadir)', true),
+  none('None', true);
+
+  const BhadravasaLocation(this.displayName, this.isFavorable);
+  final String displayName;
+  final bool isFavorable;
+}
+
+/// Nakshatra Shool (travel-restricted direction based on Moon's Nakshatra).
+class NakshatraShoolInfo {
+  const NakshatraShoolInfo({
+    required this.nakshatraNumber,
+    required this.direction,
+  });
+
+  final int nakshatraNumber;
+  final String? direction;
+  bool get hasShool => direction != null;
+}

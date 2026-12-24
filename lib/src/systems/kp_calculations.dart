@@ -50,6 +50,7 @@ class KPDivision {
     required this.starLord,
     required this.subLord,
     this.subSubLord,
+    this.subSubSubLord,
     required this.subStartLongitude,
     required this.subEndLongitude,
   });
@@ -71,6 +72,9 @@ class KPDivision {
 
   /// Sub-Sub-Lord (owner of the sub-subdivision)
   final Planet? subSubLord;
+
+  /// Sub-Sub-Sub-Lord (owner of the sub-sub-subdivision)
+  final Planet? subSubSubLord;
 
   /// Starting longitude of the sub-division
   final double subStartLongitude;
@@ -157,7 +161,7 @@ class KPDivisionEntry {
   final Planet? subSubLord;
   final double startLongitude;
   final double endLongitude;
-  
+
   /// Formats longitude to DMS string
   String get startDms {
     final d = startLongitude.floor();
@@ -216,11 +220,11 @@ class KPSignificators {
 
   /// Gets significators by category
   Map<String, List<int>> get significatorMap => {
-        'A': aSignificators,
-        'B': bSignificators,
-        'C': cSignificators,
-        'D': dSignificators,
-      };
+    'A': aSignificators,
+    'B': bSignificators,
+    'C': cSignificators,
+    'D': dSignificators,
+  };
 }
 
 /// KP House grouping significators.
@@ -264,6 +268,7 @@ class KPDashaPeriods {
     Planet.venus: 20,
     Planet.saturn: 19,
     Planet.meanNode: 18, // Rahu
+    Planet.ketu: 7, // Ketu
   };
 
   /// Gets dasha period for a planet
@@ -456,7 +461,8 @@ class KPTransitComparison {
       (commonNatalSignificators.isNotEmpty ? 1 : 0);
 
   @override
-  String toString() => '$planet: subLord ${subLordMatches ? "" : ""} '
+  String toString() =>
+      '$planet: subLord ${subLordMatches ? "" : ""} '
       'starLord ${starLordMatches ? "" : ""} '
       'commonHouses=$commonNatalSignificators';
 }
@@ -525,7 +531,7 @@ class KPRulingPlanets {
 
   /// All seven Ruling Planets in priority order, deduplicated.
   ///
-  /// Priority: Day Lord  Asc Sign Lord  Asc Star Lord  Asc Sub Lord 
+  /// Priority: Day Lord  Asc Sign Lord  Asc Star Lord  Asc Sub Lord
   ///           Moon Sign Lord  Moon Star Lord  Moon Sub Lord.
   List<Planet> get rulingPlanets {
     final seen = <Planet>{};
@@ -545,6 +551,7 @@ class KPRulingPlanets {
   }
 
   @override
-  String toString() => 'KP Ruling Planets (${queryDateTime.toLocal()}): '
+  String toString() =>
+      'KP Ruling Planets (${queryDateTime.toLocal()}): '
       '${rulingPlanets.map((p) => p.name).join(', ')}';
 }

@@ -8,7 +8,7 @@
 /// - Aspect calculations (Graha Drishti)
 /// - Transit calculations
 /// - Dasha system support (Vimshottari and Yogini)
-library jyotish;
+library;
 
 // Jyotish Core
 export 'package:jyotish/src/jyotish_core.dart';
@@ -26,12 +26,26 @@ export 'package:jyotish/src/models/geographic_location.dart';
 export 'package:jyotish/src/models/planet.dart';
 export 'package:jyotish/src/models/rashi.dart';
 export 'package:jyotish/src/models/aspect.dart';
+export 'package:jyotish/src/models/varga_configuration.dart';
+export 'package:jyotish/src/models/graha_yuddha.dart';
+export 'package:jyotish/src/models/prastara_result.dart';
+export 'package:jyotish/src/models/special_lagnas.dart';
+export 'package:jyotish/src/models/compatibility_report.dart';
+export 'package:jyotish/src/models/upagrahas.dart';
+export 'package:jyotish/src/models/avakahada.dart';
+export 'package:jyotish/src/models/full_kundali_report.dart';
 
 // Astronomy
 export 'package:jyotish/src/astronomy/planet_position.dart';
 export 'package:jyotish/src/astronomy/ephemeris_service.dart';
+export 'package:jyotish/src/astronomy/ephemeris_loader.dart';
 export 'package:jyotish/src/astronomy/astrology_time_service.dart';
 export 'package:jyotish/src/astronomy/udaya_lagna_service.dart';
+export 'package:jyotish/src/astronomy/special_lagnas_service.dart';
+export 'package:jyotish/src/astronomy/eclipse_service.dart';
+export 'package:jyotish/src/astronomy/upagraha_service.dart';
+export 'package:jyotish/src/astronomy/avakahada_service.dart';
+export 'package:jyotish/src/astronomy/jyotish_compute.dart';
 
 // Analysis
 export 'package:jyotish/src/analysis/vedic_chart_service.dart';
@@ -39,6 +53,7 @@ export 'package:jyotish/src/analysis/divisional_chart_service.dart';
 export 'package:jyotish/src/analysis/aspect_service.dart';
 export 'package:jyotish/src/analysis/compatibility.dart';
 export 'package:jyotish/src/analysis/compatibility_service.dart';
+export 'package:jyotish/src/analysis/graha_yuddha_service.dart';
 export 'package:jyotish/src/analysis/career_analysis.dart';
 export 'package:jyotish/src/analysis/career_analysis_service.dart';
 export 'package:jyotish/src/analysis/event_timing.dart';
@@ -47,6 +62,18 @@ export 'package:jyotish/src/analysis/sudarshan_chakra.dart';
 export 'package:jyotish/src/analysis/sudarshan_chakra_service.dart';
 export 'package:jyotish/src/analysis/progeny.dart';
 export 'package:jyotish/src/analysis/progeny_service.dart';
+export 'package:jyotish/src/analysis/yoga.dart';
+export 'package:jyotish/src/analysis/yoga_service.dart';
+export 'package:jyotish/src/analysis/chart_renderer.dart';
+export 'package:jyotish/src/analysis/dosha.dart';
+export 'package:jyotish/src/analysis/dosha_service.dart';
+export 'package:jyotish/src/analysis/ghaat_chakra_service.dart';
+export 'package:jyotish/src/analysis/numerology_service.dart';
+export 'package:jyotish/src/analysis/remedies_service.dart';
+export 'package:jyotish/src/analysis/shubh_ghadi_service.dart';
+export 'package:jyotish/src/analysis/mundane_service.dart';
+export 'package:jyotish/src/analysis/yoga_rule_engine.dart';
+export 'package:jyotish/src/analysis/batch_research_service.dart';
 
 // Panchanga
 export 'package:jyotish/src/models/vedic_chart.dart';
@@ -55,6 +82,8 @@ export 'package:jyotish/src/panchanga/panchanga_service.dart';
 export 'package:jyotish/src/panchanga/masa.dart';
 export 'package:jyotish/src/panchanga/masa_service.dart';
 export 'package:jyotish/src/panchanga/nakshatra.dart';
+export 'package:jyotish/src/panchanga/vratha.dart';
+export 'package:jyotish/src/panchanga/vratha_service.dart';
 
 // Systems
 export 'package:jyotish/src/systems/dasha.dart';
@@ -76,6 +105,12 @@ export 'package:jyotish/src/systems/argala_service.dart';
 export 'package:jyotish/src/systems/arudha_pada.dart';
 export 'package:jyotish/src/systems/arudha_pada_service.dart';
 export 'package:jyotish/src/systems/shadbala_service.dart';
+export 'package:jyotish/src/systems/ayurdaya_service.dart';
+export 'package:jyotish/src/systems/lal_kitab.dart';
+export 'package:jyotish/src/systems/lal_kitab_service.dart';
+export 'package:jyotish/src/systems/sphuta_service.dart';
+export 'package:jyotish/src/systems/dasha_applicability_service.dart';
+export 'package:jyotish/src/systems/extended_dasha_service.dart';
 
 // Muhurta
 export 'package:jyotish/src/muhurta/muhurta.dart';
@@ -88,6 +123,11 @@ export 'package:jyotish/src/muhurta/chandrabalam.dart';
 export 'package:jyotish/src/muhurta/tarabalam.dart';
 export 'package:jyotish/src/muhurta/ritual_elements.dart';
 export 'package:jyotish/src/muhurta/ritual_service.dart';
+export 'package:jyotish/src/muhurta/vedic_time.dart';
+export 'package:jyotish/src/muhurta/vedic_clock.dart';
+export 'package:jyotish/src/muhurta/muhurta_scoring_service.dart';
+export 'package:jyotish/src/muhurta/pancha_pakshi.dart';
+export 'package:jyotish/src/muhurta/pancha_pakshi_service.dart';
 
 // Transit
 export 'package:jyotish/src/transit/transit.dart';
@@ -97,6 +137,7 @@ export 'package:jyotish/src/transit/special_transit_service.dart';
 export 'package:jyotish/src/transit/gochara_vedha_service.dart';
 export 'package:jyotish/src/transit/sarvatobhadra.dart' hide VedhaSeverity;
 export 'package:jyotish/src/transit/sarvatobhadra_service.dart';
+export 'package:jyotish/src/transit/classical_chakras_service.dart';
 
 // Strength
 export 'package:jyotish/src/strength/relationship.dart';

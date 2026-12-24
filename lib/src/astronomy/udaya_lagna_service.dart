@@ -1,4 +1,5 @@
 import 'package:jyotish/src/models/geographic_location.dart';
+import 'package:jyotish/src/models/calculation_flags.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// Represents a period ruled by a specific Zodiac sign (Lagna/Ascendant).
@@ -39,7 +40,7 @@ class UdayaLagnaService {
     'Dhanu',
     'Makara',
     'Kumbha',
-    'Meena'
+    'Meena',
   ];
 
   /// Calculates the 12 Udaya Lagna periods for a full day,
@@ -48,20 +49,31 @@ class UdayaLagnaService {
     required DateTime date,
     required GeographicLocation location,
     required DateTime sunrise,
+    SiderealMode siderealMode = SiderealMode.lahiri,
   }) async {
     final periods = <UdayaLagnaPeriod>[];
     final nextSunrise = sunrise.add(const Duration(days: 1));
 
+    Future<double> getSiderealAscendant(DateTime time) async {
+      final houses = await _ephemerisService.calculateHouses(
+        dateTime: time,
+        location: location,
+        houseSystem: 'W',
+      );
+      final rawAsc = houses['ascmc']![0];
+      final ayanamsa = await _ephemerisService.getAyanamsa(
+        dateTime: time,
+        mode: siderealMode,
+        timezoneId: location.timezone,
+      );
+      return (rawAsc - ayanamsa + 360.0) % 360.0;
+    }
+
     var currentTime = sunrise;
 
-    while (currentTime.isBefore(nextSunrise)) {
-      final houses = await _ephemerisService.calculateHouses(
-        dateTime: currentTime,
-        location: location,
-      );
-
-      final ascendant = houses['ascmc']![0];
-      final currentRashiIndex = (ascendant / 30).floor();
+    while (periods.length < 12 && currentTime.isBefore(nextSunrise)) {
+      final ascendant = await getSiderealAscendant(currentTime);
+      final currentRashiIndex = (ascendant / 30).floor() % 12;
 
       // Estimate minutes until next sign (approx 4 mins per degree)
       // We aim slightly before the transition (using 3.8 mins for safety)
@@ -79,12 +91,8 @@ class UdayaLagnaService {
           break;
         }
 
-        final checkHouses = await _ephemerisService.calculateHouses(
-          dateTime: nextTime,
-          location: location,
-        );
-        final nextAsc = checkHouses['ascmc']![0];
-        final nextRashiIndex = (nextAsc / 30).floor();
+        final nextAsc = await getSiderealAscendant(nextTime);
+        final nextRashiIndex = (nextAsc / 30).floor() % 12;
 
         if (nextRashiIndex != currentRashiIndex) {
           // We found the transition time
@@ -94,17 +102,19 @@ class UdayaLagnaService {
         nextTime = nextTime.add(const Duration(minutes: 1));
       }
 
-      if (nextTime.isAfter(nextSunrise)) {
-        // Cap the last period at next sunrise
+      // If this is the last period or we overshot, cap it
+      if (periods.length == 11 || nextTime.isAfter(nextSunrise)) {
         nextTime = nextSunrise;
       }
 
-      periods.add(UdayaLagnaPeriod(
-        rashiIndex: currentRashiIndex,
-        rashiName: rashiNames[currentRashiIndex],
-        startTime: currentTime,
-        endTime: nextTime,
-      ));
+      periods.add(
+        UdayaLagnaPeriod(
+          rashiIndex: currentRashiIndex,
+          rashiName: rashiNames[currentRashiIndex],
+          startTime: currentTime,
+          endTime: nextTime,
+        ),
+      );
 
       currentTime = nextTime;
     }

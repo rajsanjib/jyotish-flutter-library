@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+import 'dart:math' as math;
+
 import 'package:jyotish/src/systems/ashtakavarga.dart';
 import 'package:jyotish/src/models/planet.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
+import 'package:jyotish/src/models/prastara_result.dart';
 
 /// Service for calculating Ashtakavarga (eightfold division) system.
 ///
@@ -8,37 +12,184 @@ import 'package:jyotish/src/models/vedic_chart.dart';
 /// benefic points (bindus) contributed by each of the seven planets plus
 /// the ascendant in each sign of the zodiac.
 class AshtakavargaService {
+  /// The 7 grahas in mask-bit order (bit 0 .. bit 6).
+  static const List<Planet> _contributorPlanets = [
+    Planet.sun,
+    Planet.moon,
+    Planet.mars,
+    Planet.mercury,
+    Planet.jupiter,
+    Planet.venus,
+    Planet.saturn,
+  ];
+
+  /// Number of graha bits in a contributions mask (bits 0..6).
+  static const int _contributorCount = 7;
+
+  /// Bit position of the Ascendant (Lagna) inside a contributions mask.
+  ///
+  /// Parashara's 8th contributor is the Ascendant, not Rahu or Ketu.
+  static const int _ascendantBit = 1 << 7;
+
+  /// Calculates the Prastara Ashtakavarga 96-cell grid for a planet.
+  PrastaraResult calculatePrastaraAshtakavarga(
+    VedicChart chart,
+    Planet planet,
+  ) {
+    final ashtakavarga = calculateAshtakavarga(chart);
+    final bav = ashtakavarga.bhinnashtakavarga[planet];
+    if (bav == null) {
+      throw ArgumentError('Planet $planet not found in traditional planets');
+    }
+
+    final grid = Uint8List(8 * 12);
+    for (var sign = 0; sign < 12; sign++) {
+      final mask = bav.contributions[sign];
+      for (var point = 0; point < 8; point++) {
+        grid[point * 12 + sign] = (mask & (1 << point) != 0) ? 1 : 0;
+      }
+    }
+
+    return PrastaraResult(planet: planet, grid: grid);
+  }
+
+  static const _kakshyaLords = [
+    'Saturn',
+    'Jupiter',
+    'Mars',
+    'Sun',
+    'Venus',
+    'Mercury',
+    'Moon',
+    'Lagna',
+  ];
+
+  // Maps Kakshya index (0=Saturn..7=Lagna) to PrastaraResult row index
+  // (0=Sun, 1=Moon, 2=Mars, 3=Mercury, 4=Jupiter, 5=Venus, 6=Saturn, 7=Lagna).
+  static const _kakshyaToPrastaraRow = [6, 4, 2, 0, 5, 3, 1, 7];
+
+  /// Evaluates the 3°45' Kakshya sub-division of [transitLongitude] against
+  /// [natalChart]'s Prastara Ashtakavarga for [transitPlanet].
+  KakshyaTransitInfo getKakshyaTransit({
+    required VedicChart natalChart,
+    required Planet transitPlanet,
+    required double transitLongitude,
+  }) {
+    final normalized = ((transitLongitude % 360.0) + 360.0) % 360.0;
+    final signIndex = (normalized / 30.0).floor() % 12;
+    final degInSign = normalized % 30.0;
+    final kakshyaIndex = (degInSign / 3.75).floor().clamp(0, 7);
+
+    final prastara = calculatePrastaraAshtakavarga(natalChart, transitPlanet);
+    final row = _kakshyaToPrastaraRow[kakshyaIndex];
+    final hasBindu = prastara.getContribution(row, signIndex) == 1;
+    final ashtakavarga = calculateAshtakavarga(natalChart);
+    final signBindus =
+        ashtakavarga.bhinnashtakavarga[transitPlanet]?.getBindusForSign(
+          signIndex,
+        ) ??
+        0;
+
+    return KakshyaTransitInfo(
+      transitPlanet: transitPlanet,
+      signIndex: signIndex,
+      kakshyaIndex: kakshyaIndex,
+      kakshyaLordName: _kakshyaLords[kakshyaIndex],
+      hasBindu: hasBindu,
+      startDegreeInSign: kakshyaIndex * 3.75,
+      endDegreeInSign: (kakshyaIndex + 1) * 3.75,
+      signBindus: signBindus,
+    );
+  }
+
   /// Calculates the complete Ashtakavarga for a birth chart.
   ///
   /// [natalChart] - The Vedic birth chart
   ///
-  /// Returns an [Ashtakavarga] with Bhinnashtakavarga for each planet
-  /// and Sarvashtakavarga totals.
+  /// Returns an [Ashtakavarga] with Bhinnashtakavarga for each of the 7 grahas,
+  /// the Ascendant's own 8th Prastara row, and the Sarvashtakavarga totals.
   Ashtakavarga calculateAshtakavarga(VedicChart natalChart) {
-    // Calculate Bhinnashtakavarga for each planet
-    final bhinnashtakavarga = <Planet, Bhinnashtakavarga>{};
+    final bhinnashtakavarga = <Planet, Bhinnashtakavarga>{
+      for (final planet in _contributorPlanets)
+        planet: _calculateBhinnashtakavarga(planet, natalChart),
+    };
 
-    for (final planet in Planet.traditionalPlanets) {
-      bhinnashtakavarga[planet] = _calculateBhinnashtakavarga(
-        planet,
-        natalChart,
-      );
-    }
-
-    // Calculate Sarvashtakavarga
-    final sarvashtakavarga = _calculateSarvashtakavarga(bhinnashtakavarga);
-
-    // Calculate Samudaya Ashtakavarga
-    final samudayaAshtakavarga = _calculateSamudayaAshtakavarga(
+    return _assemble(
+      natalChart,
       bhinnashtakavarga,
+      _calculateLagnaBhinnashtakavarga(bhinnashtakavarga),
     );
+  }
 
+  /// Builds an [Ashtakavarga] from an already-computed map of graha BAVs.
+  ///
+  /// Only the 7 graha entries are summed into the Sarvashtakavarga, so the
+  /// classical 337 total is preserved regardless of [lagnaBav].
+  Ashtakavarga _assemble(
+    VedicChart natalChart,
+    Map<Planet, Bhinnashtakavarga> bhinnashtakavarga,
+    Bhinnashtakavarga? lagnaBav,
+  ) {
     return Ashtakavarga(
       natalChart: natalChart,
       bhinnashtakavarga: bhinnashtakavarga,
-      sarvashtakavarga: sarvashtakavarga,
-      samudayaAshtakavarga: samudayaAshtakavarga,
+      sarvashtakavarga: _calculateSarvashtakavarga(bhinnashtakavarga),
+      samudayaAshtakavarga: _calculateSamudayaAshtakavarga(bhinnashtakavarga),
+      lagnaBhinnashtakavarga: lagnaBav,
     );
+  }
+
+  /// Calculates the Ascendant's own Bhinnashtakavarga (the 8th Prastara row).
+  ///
+  /// Classical Prastara is an 8x12 grid of bindu/rekha cells whose rows are the
+  /// 7 grahas plus the Ascendant. A Prastara row is binary per sign, so the
+  /// Ascendant row is too: `bindus[sign]` is 1 when the Ascendant is given a
+  /// bindu in that sign and 0 otherwise, and `contributions[sign]` carries only
+  /// bit 7 (the Ascendant) when it is.
+  ///
+  /// A sign qualifies when *any* of the 7 graha rows credits the Ascendant
+  /// there — i.e. via [Bhinnashtakavarga.doesAscendantContribute], the same
+  /// predicate that populates bit 7 of every graha row. Which grahas those are
+  /// is not lost: it is already readable from bit 7 of each graha row's mask.
+  ///
+  /// The invariant `popcount(contributions[sign]) == bindus[sign]` therefore
+  /// holds here too, and [Bhinnashtakavarga.doesAscendantContribute] returns
+  /// exactly `bindus[sign] > 0` for this row.
+  ///
+  /// This row is **not** part of the Sarvashtakavarga sum — the Ascendant is
+  /// already counted once via bit 7 of each graha's mask.
+  Bhinnashtakavarga _calculateLagnaBhinnashtakavarga(
+    Map<Planet, Bhinnashtakavarga> bhinnashtakavarga,
+  ) {
+    final bindus = List<int>.filled(12, 0);
+    final contributions = List<int>.filled(12, 0);
+
+    for (var signIndex = 0; signIndex < 12; signIndex++) {
+      var ascendantContributed = false;
+      for (var i = 0; i < _contributorCount; i++) {
+        final bav = bhinnashtakavarga[_contributorPlanets[i]];
+        if (bav == null) continue;
+        if (bav.doesAscendantContribute(signIndex)) {
+          ascendantContributed = true;
+          break;
+        }
+      }
+      bindus[signIndex] = ascendantContributed ? 1 : 0;
+      contributions[signIndex] = ascendantContributed ? _ascendantBit : 0;
+    }
+
+    return Bhinnashtakavarga(bindus: bindus, contributions: contributions);
+  }
+
+  /// Counts the set bits of a contributions mask.
+  static int _popCount(int mask) {
+    var remaining = mask;
+    var count = 0;
+    while (remaining != 0) {
+      remaining &= remaining - 1;
+      count++;
+    }
+    return count;
   }
 
   /// Calculates Bhinnashtakavarga for a single planet.
@@ -60,15 +211,8 @@ class AshtakavargaService {
     }
 
     // Calculate contributions from each contributing planet
-    final contributingPlanets = [
-      Planet.sun,
-      Planet.moon,
-      Planet.mars,
-      Planet.mercury,
-      Planet.jupiter,
-      Planet.venus,
-      Planet.saturn,
-    ];
+    // Calculate contributions from each planet (Sun..Saturn, mask bits 0..6)
+    const contributingPlanets = _contributorPlanets;
 
     for (var signIndex = 0; signIndex < 12; signIndex++) {
       var binduCount = 0;
@@ -80,9 +224,8 @@ class AshtakavargaService {
 
         // Get the sign where the contributing planet is placed
         final planetInfo = natalChart.planets[contributingPlanet];
-        final planetSign = planetInfo != null
-            ? (planetInfo.position.longitude / 30).floor() % 12
-            : 0;
+        if (planetInfo == null) continue;
+        final planetSign = (planetInfo.position.longitude / 30).floor() % 12;
 
         // Calculate relative sign: where the current signIndex is relative to where the contributing planet sits
         // If contributing planet is in sign X, we check the table to see which signs from X get bindus
@@ -105,7 +248,7 @@ class AshtakavargaService {
       // Ascendant contribution varies by planet
       if (_doesAscendantContribute(subjectPlanet, relativeAscendant)) {
         binduCount++;
-        contributionMask |= 1 << 7; // Use bit 7 for ascendant
+        contributionMask |= _ascendantBit; // bit 7 = Ascendant
       }
 
       bindus[signIndex] = binduCount;
@@ -121,22 +264,29 @@ class AshtakavargaService {
 
   /// Checks if ascendant contributes bindu for a specific planet in a relative sign.
   bool _doesAscendantContribute(Planet planet, int relativeSign) {
-    // Ascendant contribution rules vary by planet
+    // Classical BPHS Ascendant contribution rules (1-based houses converted to 0-based relative signs: house - 1)
     switch (planet) {
       case Planet.sun:
-        return [0, 3, 6, 10, 11].contains(relativeSign);
+        // Houses 3, 4, 6, 10, 11, 12 (6 bindus)
+        return [2, 3, 5, 9, 10, 11].contains(relativeSign);
       case Planet.moon:
-        return [1, 3, 6, 7, 10, 11].contains(relativeSign);
+        // Houses 3, 6, 10, 11 (4 bindus)
+        return [2, 5, 9, 10].contains(relativeSign);
       case Planet.mars:
-        return [0, 3, 6, 10, 11].contains(relativeSign);
+        // Houses 1, 3, 6, 10, 11 (5 bindus)
+        return [0, 2, 5, 9, 10].contains(relativeSign);
       case Planet.mercury:
-        return [0, 2, 4, 6, 8, 10, 11].contains(relativeSign);
+        // Houses 1, 2, 4, 6, 8, 10, 11 (7 bindus)
+        return [0, 1, 3, 5, 7, 9, 10].contains(relativeSign);
       case Planet.jupiter:
-        return [0, 2, 4, 6, 8, 9, 10, 11].contains(relativeSign);
+        // Houses 1, 2, 4, 5, 6, 7, 9, 10, 11 (9 bindus)
+        return [0, 1, 3, 4, 5, 6, 8, 9, 10].contains(relativeSign);
       case Planet.venus:
-        return [0, 2, 3, 4, 5, 6, 8, 9, 10, 11].contains(relativeSign);
+        // Houses 1, 2, 3, 4, 5, 8, 9, 11 (8 bindus)
+        return [0, 1, 2, 3, 4, 7, 8, 10].contains(relativeSign);
       case Planet.saturn:
-        return [0, 3, 5, 6, 9, 10, 11].contains(relativeSign);
+        // Houses 1, 3, 4, 6, 10, 11 (6 bindus)
+        return [0, 2, 3, 5, 9, 10].contains(relativeSign);
       default:
         return false;
     }
@@ -147,30 +297,24 @@ class AshtakavargaService {
     Map<Planet, Bhinnashtakavarga> bhinnashtakavarga,
   ) {
     final totalBindus = List<int>.filled(12, 0);
-
-    for (final entry in bhinnashtakavarga.entries) {
-      for (var i = 0; i < 12; i++) {
-        totalBindus[i] += entry.value.bindus[i];
-      }
+    for (var i = 0; i < 12; i++) {
+      totalBindus[i] = bhinnashtakavarga.values.fold<int>(
+        0,
+        (sum, bav) => sum + bav.bindus[i],
+      );
     }
-
     return Sarvashtakavarga(bindus: totalBindus);
   }
 
   /// Calculates Samudaya Ashtakavarga (total for all planets).
+  ///
+  /// Samudaya is *by definition* the sum of every Bhinnashtakavarga, which is
+  /// exactly what [_calculateSarvashtakavarga] computes, so it delegates rather
+  /// than repeating the fold. Returns a copy so the two lists stay independent.
   List<int> _calculateSamudayaAshtakavarga(
     Map<Planet, Bhinnashtakavarga> bhinnashtakavarga,
   ) {
-    // Samudaya is the same as Sarvashtakavarga total
-    final totals = List<int>.filled(12, 0);
-
-    for (final entry in bhinnashtakavarga.entries) {
-      for (var i = 0; i < 12; i++) {
-        totals[i] += entry.value.bindus[i];
-      }
-    }
-
-    return totals;
+    return List<int>.from(_calculateSarvashtakavarga(bhinnashtakavarga).bindus);
   }
 
   /// Analyzes transit favorability based on Ashtakavarga.
@@ -215,17 +359,21 @@ class AshtakavargaService {
 
   /// Gets favorable periods for a specific planet transit.
   ///
-  /// Returns a list of sign indices where the planet receives
-  /// more than 28 bindus in the Sarvashtakavarga.
-  List<int> getFavorableTransitSigns(
-    Ashtakavarga ashtakavarga,
-    Planet planet,
-  ) {
+  /// Returns a list of sign indices where the planet has 4 or more bindus
+  /// in its own Bhinnashtakavarga (classical Parashara transit rule).
+  List<int> getFavorableTransitSigns(Ashtakavarga ashtakavarga, Planet planet) {
     final favorableSigns = <int>[];
+    final bav = ashtakavarga.bhinnashtakavarga[planet];
 
     for (var sign = 0; sign < 12; sign++) {
-      if (ashtakavarga.isSignFavorableForTransits(sign)) {
-        favorableSigns.add(sign);
+      if (bav != null) {
+        if (bav.getBindusForSign(sign) >= 4) {
+          favorableSigns.add(sign);
+        }
+      } else {
+        if (ashtakavarga.isSignFavorableForTransits(sign)) {
+          favorableSigns.add(sign);
+        }
       }
     }
 
@@ -246,204 +394,281 @@ class AshtakavargaService {
     return details;
   }
 
-  /// Applies Trikona Shodhana (Trine Reduction) to Ashtakavarga.
-  ///
-  /// Note: The implementation strictly subtracts the minimum non-zero value
-  /// of the three signs from all three signs in the trine, leaving the lowest
-  /// sign with 0 bindus. This differs from some interpretations but strictly
-  /// follows the standard BPHS method of subtraction.
+  /// Applies Trikona Shodhana (Trine Reduction) to Ashtakavarga strictly
+  /// adhering to BPHS Ch. 68:
+  /// - If any sign in the trikona has 0 bindus, no reduction is made.
+  /// - If all three signs have equal bindus, all are reduced to 0.
+  /// - If unequal, the minimum is subtracted from the other two signs.
   Ashtakavarga applyTrikonaShodhana(Ashtakavarga ashtakavarga) {
-    final reducedBhinnashtakavarga = <Planet, Bhinnashtakavarga>{};
+    final reducedBhinnashtakavarga = <Planet, Bhinnashtakavarga>{
+      for (final planet in ashtakavarga.bhinnashtakavarga.keys)
+        planet: () {
+          final bav = ashtakavarga.bhinnashtakavarga[planet]!;
+          return _withRebuiltMask(bav, _reduceTrikona(bav.bindus));
+        }(),
+    };
 
-    for (final entry in ashtakavarga.bhinnashtakavarga.entries) {
-      final planet = entry.key;
-      final bav = entry.value;
-      final reducedBindus = List<int>.from(bav.bindus);
+    // The Ascendant's own Prastara row is reduced with the same rules so the
+    // reduced chart stays internally consistent.
+    final rawLagna = ashtakavarga.lagnaBhinnashtakavarga;
+    final reducedLagna = rawLagna == null
+        ? null
+        : _withRebuiltMask(rawLagna, _reduceTrikona(rawLagna.bindus));
 
-      // Apply reduction to each trikona
-      // Traditional Trikona Shodhana:
-      // - Find minimum bindu among the three signs in each trine
-      // - Subtract minimum from the other two signs
-      for (final trikona in _trikonas) {
-        final bindu1 = bav.bindus[trikona[0]];
-        final bindu2 = bav.bindus[trikona[1]];
-        final bindu3 = bav.bindus[trikona[2]];
+    return _assemble(
+      ashtakavarga.natalChart,
+      reducedBhinnashtakavarga,
+      reducedLagna,
+    );
+  }
 
-        // Get non-zero bindus
-        final nonZeroBindus =
-            [bindu1, bindu2, bindu3].where((b) => b > 0).toList();
+  /// Applies the BPHS Ch. 68 Trikona rules to a 12-entry bindu array.
+  ///
+  /// The rules are unchanged; they are simply factored out so they can be
+  /// shared by the graha BAVs and the Ascendant's own row.
+  List<int> _reduceTrikona(List<int> bindus) {
+    final reducedBindus = List<int>.from(bindus);
 
-        if (nonZeroBindus.isEmpty) {
-          continue; // All zero, nothing to reduce
-        }
+    for (final trikona in _trikonas) {
+      final bindu1 = bindus[trikona[0]];
+      final bindu2 = bindus[trikona[1]];
+      final bindu3 = bindus[trikona[2]];
 
-        // Find minimum among non-zero
-        final minBindu = nonZeroBindus.reduce((a, b) => a < b ? a : b);
-
-        // Subtract minimum from each sign (traditional method)
-        if (bindu1 > 0)
-          reducedBindus[trikona[0]] =
-              (bindu1 - minBindu).clamp(0, bindu1).toInt();
-        if (bindu2 > 0)
-          reducedBindus[trikona[1]] =
-              (bindu2 - minBindu).clamp(0, bindu2).toInt();
-        if (bindu3 > 0)
-          reducedBindus[trikona[2]] =
-              (bindu3 - minBindu).clamp(0, bindu3).toInt();
+      // BPHS Rule 1: If any sign in the trine has 0, no reduction is made
+      if (bindu1 == 0 || bindu2 == 0 || bindu3 == 0) {
+        continue;
       }
 
-      reducedBhinnashtakavarga[planet] = Bhinnashtakavarga(
-        planet: planet,
-        bindus: reducedBindus,
-        contributions: bav.contributions,
-      );
+      // BPHS Rule 2: If all three signs are equal, eliminate all (set to 0)
+      if (bindu1 == bindu2 && bindu2 == bindu3) {
+        reducedBindus[trikona[0]] = 0;
+        reducedBindus[trikona[1]] = 0;
+        reducedBindus[trikona[2]] = 0;
+        continue;
+      }
+
+      // BPHS Rule 3: If unequal, deduct the smallest from the other two
+      final minBindu = [bindu1, bindu2, bindu3].reduce(math.min);
+      if (bindu1 > minBindu) {
+        reducedBindus[trikona[0]] = bindu1 - minBindu;
+      }
+      if (bindu2 > minBindu) {
+        reducedBindus[trikona[1]] = bindu2 - minBindu;
+      }
+      if (bindu3 > minBindu) {
+        reducedBindus[trikona[2]] = bindu3 - minBindu;
+      }
     }
 
-    // Recalculate Sarvashtakavarga
-    final sarvashtakavarga =
-        _calculateSarvashtakavarga(reducedBhinnashtakavarga);
+    return reducedBindus;
+  }
 
-    return Ashtakavarga(
-      natalChart: ashtakavarga.natalChart,
-      bhinnashtakavarga: reducedBhinnashtakavarga,
-      sarvashtakavarga: sarvashtakavarga,
-      samudayaAshtakavarga:
-          _calculateSamudayaAshtakavarga(reducedBhinnashtakavarga),
+  /// Rebuilds a [Bhinnashtakavarga] from reduced bindus and a matching mask.
+  ///
+  /// A Shodhana reduction only produces counts, not contributor identities, so
+  /// the mask is re-derived from the reduced values instead of being copied
+  /// from the unreduced chart (which previously let a reduced BAV's Prastara
+  /// breakdown contradict its own bindu count).
+  Bhinnashtakavarga _withRebuiltMask(Bhinnashtakavarga bav, List<int> reduced) {
+    return Bhinnashtakavarga(
+      planet: bav.planet,
+      bindus: reduced,
+      contributions: [
+        for (var sign = 0; sign < 12; sign++)
+          _maskForReducedBindus(bav.contributions[sign], reduced[sign]),
+      ],
     );
+  }
+
+  /// Derives the contribution mask for one sign from its reduced bindu count.
+  ///
+  /// Invariant: the result's population count always equals [reducedCount].
+  /// - [reducedCount] <= 0  -> mask cleared (no contributor survives).
+  /// - nothing removed     -> the original mask is kept verbatim.
+  /// - otherwise           -> the Ascendant bit (bit 7) is retained whenever it
+  ///   was present, and the lowest-indexed graha bits are filled in to reach
+  ///   [reducedCount]. Shodhana does not identify *which* contributors were
+  ///   removed, so this deterministic choice keeps the mask well-formed.
+  int _maskForReducedBindus(int rawMask, int reducedCount) {
+    if (reducedCount <= 0) return 0;
+
+    final rawCount = _popCount(rawMask);
+    if (reducedCount >= rawCount) return rawMask;
+
+    final ascendantSurvives = (rawMask & _ascendantBit) != 0;
+    var mask = ascendantSurvives ? _ascendantBit : 0;
+    var remaining = reducedCount - (ascendantSurvives ? 1 : 0);
+
+    for (var i = 0; i < _contributorCount && remaining > 0; i++) {
+      if (rawMask & (1 << i) != 0) {
+        mask |= 1 << i;
+        remaining--;
+      }
+    }
+
+    return mask;
   }
 
   /// Applies Ekadhipati Shodhana (Reduction for Same Lordship).
   ///
-  /// Ekadhipati Shodhana is applied to signs owned by the same planet
-  /// (e.g., both Gemini and Virgo are owned by Mercury).
-  ///
-  /// Traditional rules:
-  /// - For signs with odd foot: If both have bindus, subtract smaller from larger
-  /// - For signs with even foot: Keep the smaller value
-  ///
-  /// Note: This is a simplified version. Traditional method also considers
-  /// whether planets are actually in the signs or lords are in own signs.
+  /// Implements classical BPHS Chapter 67 rules based on planetary occupancy:
+  /// 1. Both signs unoccupied: if bindus equal, both become 0; if unequal, larger equals smaller.
+  /// 2. Both signs occupied: no reduction (both keep bindus).
+  /// 3. One occupied, one empty:
+  ///    - If empty has more bindus than occupied: empty is reduced to occupied's bindus.
+  ///    - If empty has fewer or equal bindus: empty becomes 0, occupied keeps its bindus.
   Ashtakavarga applyEkadhipatiShodhana(Ashtakavarga ashtakavarga) {
-    final reducedBhinnashtakavarga = <Planet, Bhinnashtakavarga>{};
-
-    for (final entry in ashtakavarga.bhinnashtakavarga.entries) {
-      final planet = entry.key;
-      final bav = entry.value;
-      final reducedBindus = List<int>.from(bav.bindus);
-
-      // Apply reduction to each planet's dual signs
-      for (final signPair in _dualSigns) {
-        final sign1 = signPair[0];
-        final sign2 = signPair[1];
-        final bindu1 = bav.bindus[sign1];
-        final bindu2 = bav.bindus[sign2];
-
-        if (bindu1 > 0 && bindu2 > 0) {
-          // Check if signs are odd or even foot
-          final isOddFoot = _oddFootSigns.contains(sign1);
-
-          if (isOddFoot) {
-            // Odd foot: subtract smaller from larger (traditional)
-            final diff = (bindu1 - bindu2).abs();
-            reducedBindus[sign1] = diff;
-            reducedBindus[sign2] = diff;
-          } else {
-            // Even foot: keep the smaller (traditional)
-            final minBindu = bindu1 < bindu2 ? bindu1 : bindu2;
-            reducedBindus[sign1] = minBindu;
-            reducedBindus[sign2] = minBindu;
-          }
-        }
+    // 1. Identify which signs are occupied by planets in the natal chart
+    final occupiedSigns = <int>{};
+    for (final p in Planet.traditionalPlanets) {
+      final info = ashtakavarga.natalChart.getPlanet(p);
+      if (info != null) {
+        final sign = (info.longitude / 30).floor() % 12;
+        occupiedSigns.add(sign);
       }
-
-      reducedBhinnashtakavarga[planet] = Bhinnashtakavarga(
-        planet: planet,
-        bindus: reducedBindus,
-        contributions: bav.contributions,
-      );
     }
 
-    // Recalculate Sarvashtakavarga
-    final sarvashtakavarga =
-        _calculateSarvashtakavarga(reducedBhinnashtakavarga);
+    final reducedBhinnashtakavarga = <Planet, Bhinnashtakavarga>{
+      for (final planet in ashtakavarga.bhinnashtakavarga.keys)
+        planet: () {
+          final bav = ashtakavarga.bhinnashtakavarga[planet]!;
+          return _withRebuiltMask(
+            bav,
+            _reduceEkadhipati(bav.bindus, occupiedSigns),
+          );
+        }(),
+    };
 
-    return Ashtakavarga(
-      natalChart: ashtakavarga.natalChart,
-      bhinnashtakavarga: reducedBhinnashtakavarga,
-      sarvashtakavarga: sarvashtakavarga,
-      samudayaAshtakavarga:
-          _calculateSamudayaAshtakavarga(reducedBhinnashtakavarga),
+    final rawLagna = ashtakavarga.lagnaBhinnashtakavarga;
+    final reducedLagna = rawLagna == null
+        ? null
+        : _withRebuiltMask(
+            rawLagna,
+            _reduceEkadhipati(rawLagna.bindus, occupiedSigns),
+          );
+
+    return _assemble(
+      ashtakavarga.natalChart,
+      reducedBhinnashtakavarga,
+      reducedLagna,
     );
+  }
+
+  /// Applies the BPHS Ch. 67 Ekadhipati rules to a 12-entry bindu array.
+  ///
+  /// The rules are unchanged; they are factored out so they can be shared by
+  /// the graha BAVs and the Ascendant's own row.
+  List<int> _reduceEkadhipati(List<int> bindus, Set<int> occupiedSigns) {
+    final reducedBindus = List<int>.from(bindus);
+
+    // Apply classical BPHS reduction to each planet's dual signs
+    for (final signPair in _dualSigns) {
+      final sign1 = signPair[0];
+      final sign2 = signPair[1];
+      final bindu1 = reducedBindus[sign1];
+      final bindu2 = reducedBindus[sign2];
+
+      final occ1 = occupiedSigns.contains(sign1);
+      final occ2 = occupiedSigns.contains(sign2);
+
+      // Case 1: Both signs unoccupied
+      if (!occ1 && !occ2) {
+        if (bindu1 == bindu2) {
+          reducedBindus[sign1] = 0;
+          reducedBindus[sign2] = 0;
+        } else {
+          final minBindu = bindu1 < bindu2 ? bindu1 : bindu2;
+          reducedBindus[sign1] = minBindu;
+          reducedBindus[sign2] = minBindu;
+        }
+      }
+      // Case 2: One sign occupied, one unoccupied
+      else if (occ1 && !occ2) {
+        if (bindu2 > bindu1) {
+          reducedBindus[sign2] = bindu1;
+        } else {
+          reducedBindus[sign2] = 0;
+        }
+      } else if (!occ1 && occ2) {
+        if (bindu1 > bindu2) {
+          reducedBindus[sign1] = bindu2;
+        } else {
+          reducedBindus[sign1] = 0;
+        }
+      }
+    }
+
+    return reducedBindus;
   }
 
   /// Calculates Pinda (Planetary Strength) from Ashtakavarga.
   ///
-  /// Pinda has two components:
-  /// 1. Rashi Pinda: Multiplies bindus by sign multipliers (1-12)
-  /// 2. Graha Pinda: Multiplies by planetary multipliers based on sign lord
+  /// Pinda calculation combines:
+  /// 1. Rashi Pinda (Sign-based points multiplied by sign multipliers)
+  /// 2. Graha Pinda (Planet-based points multiplied by planet multipliers)
   ///
-  /// This implements the traditional Shodhya Pinda calculation.
+  /// [ashtakavarga] - The Ashtakavarga to calculate Pinda for
+  ///
+  /// Returns the Pinda for each planet.
   Map<Planet, PindaResult> calculatePinda(Ashtakavarga ashtakavarga) {
-    final pindaResults = <Planet, PindaResult>{};
-
-    for (final entry in ashtakavarga.bhinnashtakavarga.entries) {
-      final planet = entry.key;
-      final bav = entry.value;
-
-      var totalRashiPinda = 0.0;
-      var totalGrahaPinda = 0.0;
-      final signPindas = <int, double>{};
-      final grahaPindas = <int, double>{};
-
-      for (var signIndex = 0; signIndex < 12; signIndex++) {
-        final bindus = bav.bindus[signIndex];
-
-        // Rashi (Sign) Pinda - traditional sign-based multipliers
-        final rashiMultiplier = _pindaMultipliers[signIndex];
-        final rashiPinda = bindus * rashiMultiplier;
-
-        // Graha Pinda - multiply by planetary multiplier based on sign lord
-        final signLord = _getSignLord(signIndex);
-        final grahaMultiplier = _grahaPindaMultipliers[signLord] ?? 1.0;
-        final grahaPinda = bindus * grahaMultiplier;
-
-        signPindas[signIndex] = rashiPinda;
-        grahaPindas[signIndex] = grahaPinda;
-        totalRashiPinda += rashiPinda;
-        totalGrahaPinda += grahaPinda;
+    // Map planets to their occupied signs
+    final planetSigns = <Planet, int>{};
+    for (final p in Planet.traditionalPlanets) {
+      final info = ashtakavarga.natalChart.getPlanet(p);
+      if (info != null) {
+        planetSigns[p] = (info.longitude / 30).floor() % 12;
       }
-
-      // Combined Pinda (Rashi + Graha)
-      final totalPinda = totalRashiPinda + totalGrahaPinda;
-
-      pindaResults[planet] = PindaResult(
-        planet: planet,
-        totalPinda: totalPinda,
-        signPindas: signPindas,
-        averagePinda: totalPinda / 12,
-      );
     }
 
-    return pindaResults;
-  }
+    final pindaResults = <Planet, PindaResult>{
+      for (final planet in ashtakavarga.bhinnashtakavarga.keys)
+        planet: () {
+          final bav = ashtakavarga.bhinnashtakavarga[planet]!;
 
-  /// Gets the lord of a sign (traditional mapping)
-  Planet _getSignLord(int signIndex) {
-    const signLords = [
-      Planet.mars, // Aries
-      Planet.venus, // Taurus
-      Planet.mercury, // Gemini
-      Planet.moon, // Cancer
-      Planet.sun, // Leo
-      Planet.mercury, // Virgo
-      Planet.venus, // Libra
-      Planet.mars, // Scorpio
-      Planet.jupiter, // Sagittarius
-      Planet.saturn, // Capricorn
-      Planet.saturn, // Aquarius
-      Planet.jupiter, // Pisces
-    ];
-    return signLords[signIndex];
+          // Calculate Rashi Pinda
+          var totalRashiPinda = 0.0;
+          final signPindas = <int, double>{};
+          for (var signIndex = 0; signIndex < 12; signIndex++) {
+            final bindus = bav.bindus[signIndex];
+            final rashiMultiplier = _pindaMultipliers[signIndex];
+            final rashiPinda = bindus * rashiMultiplier;
+            signPindas[signIndex] = rashiPinda;
+            totalRashiPinda += rashiPinda;
+          }
+
+          // Calculate Graha Pinda based on sign occupancy
+          var totalGrahaPinda = 0.0;
+          final grahaPindas = <int, double>{};
+          for (var i = 0; i < 12; i++) {
+            grahaPindas[i] = 0.0;
+          }
+
+          for (final p in Planet.traditionalPlanets) {
+            final occupiedSign = planetSigns[p];
+            if (occupiedSign != null) {
+              final bindus = bav.bindus[occupiedSign];
+              final grahaMultiplier = _grahaPindaMultipliers[p] ?? 0.0;
+              final grahaPindaValue = bindus * grahaMultiplier;
+
+              grahaPindas[occupiedSign] =
+                  (grahaPindas[occupiedSign] ?? 0.0) + grahaPindaValue;
+              totalGrahaPinda += grahaPindaValue;
+            }
+          }
+
+          // Combined Pinda (Rashi + Graha)
+          final totalPinda = totalRashiPinda + totalGrahaPinda;
+
+          return PindaResult(
+            planet: planet,
+            totalPinda: totalPinda,
+            signPindas: signPindas,
+            pindaPerSign: totalPinda / 12,
+          );
+        }(),
+    };
+
+    return pindaResults;
   }
 
   /// Calculates Yoga Pinda (auspicious strength) from Ashtakavarga.
@@ -455,40 +680,38 @@ class AshtakavargaService {
   ///
   /// Returns the Yoga Pinda for each planet
   Map<Planet, YogaPindaResult> calculateYogaPinda(Ashtakavarga ashtakavarga) {
-    final yogaPindaResults = <Planet, YogaPindaResult>{};
+    final yogaPindaResults = <Planet, YogaPindaResult>{
+      for (final planet in ashtakavarga.bhinnashtakavarga.keys)
+        planet: () {
+          final bav = ashtakavarga.bhinnashtakavarga[planet]!;
 
-    for (final entry in ashtakavarga.bhinnashtakavarga.entries) {
-      final planet = entry.key;
-      final bav = entry.value;
+          var totalYogaPinda = 0.0;
+          final signYogaPindas = <int, double>{};
 
-      var totalYogaPinda = 0.0;
-      final signYogaPindas = <int, double>{};
+          // Traditional Yoga Pinda uses specific multipliers per sign
+          for (var signIndex = 0; signIndex < 12; signIndex++) {
+            final bindus = bav.bindus[signIndex];
+            final multiplier = _traditionalYogaPindaMultipliers[signIndex];
 
-      // Traditional Yoga Pinda uses specific multipliers per sign
-      for (var signIndex = 0; signIndex < 12; signIndex++) {
-        final bindus = bav.bindus[signIndex];
+            // Benefic placements receive enhanced multipliers
+            if (multiplier > 0) {
+              final rashiPinda = bindus * multiplier;
+              signYogaPindas[signIndex] = rashiPinda;
+              totalYogaPinda += rashiPinda;
+            } else {
+              signYogaPindas[signIndex] = 0.0;
+            }
+          }
 
-        // Only count positive bindus (benefic contributions)
-        if (bindus > 0) {
-          // Traditional multipliers - based on classical benefits
-          final multiplier = _traditionalYogaPindaMultipliers[signIndex];
-          final yogaPinda = bindus * multiplier;
-
-          signYogaPindas[signIndex] = yogaPinda;
-          totalYogaPinda += yogaPinda;
-        } else {
-          signYogaPindas[signIndex] = 0.0;
-        }
-      }
-
-      yogaPindaResults[planet] = YogaPindaResult(
-        planet: planet,
-        totalYogaPinda: totalYogaPinda,
-        signYogaPindas: signYogaPindas,
-        averageYogaPinda: totalYogaPinda / 12,
-        strengthRating: _getYogaPindaRating(totalYogaPinda),
-      );
-    }
+          return YogaPindaResult(
+            planet: planet,
+            totalYogaPinda: totalYogaPinda,
+            signYogaPindas: signYogaPindas,
+            yogaPindaPerSign: totalYogaPinda / 12,
+            strengthRating: _getYogaPindaRating(totalYogaPinda),
+          );
+        }(),
+    };
 
     return yogaPindaResults;
   }
@@ -536,8 +759,12 @@ class AshtakavargaService {
       yogaPinda: yogaPinda,
       totalReducedPinda: totalReducedPinda,
       totalYogaPinda: totalYogaPinda,
-      averageReducedPinda: totalReducedPinda / reducedPinda.length,
-      averageYogaPinda: totalYogaPinda / yogaPinda.length,
+      reducedPindaPerPlanet: reducedPinda.isEmpty
+          ? 0.0
+          : totalReducedPinda / reducedPinda.length,
+      yogaPindaPerPlanet: yogaPinda.isEmpty
+          ? 0.0
+          : totalYogaPinda / yogaPinda.length,
     );
   }
 
@@ -555,7 +782,8 @@ class AshtakavargaService {
       throw ArgumentError('House number must be between 1 and 12');
     }
 
-    final signIndex = houseNumber - 1;
+    final signIndex =
+        (ashtakavarga.natalChart.ascendantSignIndex + houseNumber - 1) % 12;
     var housePinda = 0.0;
 
     // Sum bindus from all planets in this house
@@ -611,21 +839,18 @@ class AshtakavargaService {
     [9, 10], // Capricorn, Aquarius (Saturn)
   ];
 
-  // Signs with odd foot
-  static const _oddFootSigns = [0, 1, 2, 6, 7, 8]; // Aries to Sagittarius
-
-  // Pinda multipliers for each sign
+  // Pinda multipliers for each sign (Rashi Gunakara)
   static const _pindaMultipliers = [
-    1.0, // Aries
-    2.0, // Taurus
-    3.0, // Gemini
+    7.0, // Aries
+    10.0, // Taurus
+    8.0, // Gemini
     4.0, // Cancer
-    5.0, // Leo
-    6.0, // Virgo
+    10.0, // Leo
+    5.0, // Virgo
     7.0, // Libra
     8.0, // Scorpio
     9.0, // Sagittarius
-    10.0, // Capricorn
+    5.0, // Capricorn
     11.0, // Aquarius
     12.0, // Pisces
   ];
@@ -637,20 +862,31 @@ class PindaResult {
     required this.planet,
     required this.totalPinda,
     required this.signPindas,
-    required this.averagePinda,
+    required this.pindaPerSign,
   });
 
   final Planet planet;
+
+  /// Total Pinda = Rashi Pinda (all 12 signs) + Graha Pinda.
   final double totalPinda;
+
+  /// Pinda contribution of each individual sign.
   final Map<int, double> signPindas;
-  final double averagePinda;
+
+  /// Mean Pinda per sign: [totalPinda] / 12.
+  ///
+  /// DERIVED CONVENIENCE, NOT A CLASSICAL FIGURE. Pinda is already a weighted
+  /// score (bindus x Rashi/Graha multiplier), not a bindu count, and the Graha
+  /// Pinda component is not sign-indexed — so dividing by 12 does not yield a
+  /// meaningful "bindus per sign". Use [totalPinda] or [signPindas].
+  final double pindaPerSign;
 
   /// Gets Pinda for a specific sign
   double getPindaForSign(int signIndex) => signPindas[signIndex] ?? 0.0;
 
   @override
   String toString() {
-    return '${planet.displayName}: ${totalPinda.toStringAsFixed(1)} total, ${averagePinda.toStringAsFixed(1)} avg';
+    return '${planet.displayName}: ${totalPinda.toStringAsFixed(1)} total, ${pindaPerSign.toStringAsFixed(1)} per sign';
   }
 }
 
@@ -660,14 +896,21 @@ class YogaPindaResult {
     required this.planet,
     required this.totalYogaPinda,
     required this.signYogaPindas,
-    required this.averageYogaPinda,
+    required this.yogaPindaPerSign,
     required this.strengthRating,
   });
 
   final Planet planet;
   final double totalYogaPinda;
   final Map<int, double> signYogaPindas;
-  final double averageYogaPinda;
+
+  /// Mean Yoga Pinda per sign: [totalYogaPinda] / 12.
+  ///
+  /// DERIVED CONVENIENCE, NOT A CLASSICAL FIGURE. "Yoga Pinda" itself has no
+  /// standard per-sign mean in BPHS, and a fractional Pinda is not a bindu.
+  /// Use [totalYogaPinda] or [signYogaPindas].
+  final double yogaPindaPerSign;
+
   final YogaPindaRating strengthRating;
 
   /// Gets Yoga Pinda for a specific sign
@@ -707,8 +950,8 @@ class ShodhyaPindaResult {
     required this.yogaPinda,
     required this.totalReducedPinda,
     required this.totalYogaPinda,
-    required this.averageReducedPinda,
-    required this.averageYogaPinda,
+    required this.reducedPindaPerPlanet,
+    required this.yogaPindaPerPlanet,
   });
 
   /// Ashtakavarga after Trikona Shodhana
@@ -729,11 +972,19 @@ class ShodhyaPindaResult {
   /// Total Yoga Pinda across all planets
   final double totalYogaPinda;
 
-  /// Average reduced Pinda per planet
-  final double averageReducedPinda;
+  /// Mean reduced Pinda per planet: [totalReducedPinda] / number of grahas.
+  ///
+  /// DERIVED CONVENIENCE, NOT A CLASSICAL FIGURE. There is no BPHS "average
+  /// reduced Pinda" quantity. Divisor is the graha count (7), not the sign
+  /// count, so it is not a per-sign figure and is never fractional bindus.
+  final double reducedPindaPerPlanet;
 
-  /// Average Yoga Pinda per planet
-  final double averageYogaPinda;
+  /// Mean Yoga Pinda per planet: [totalYogaPinda] / number of grahas.
+  ///
+  /// DERIVED CONVENIENCE, NOT A CLASSICAL FIGURE — see
+  /// [reducedPindaPerPlanet]. Note this is a *per planet* mean and is distinct
+  /// from [YogaPindaResult.yogaPindaPerSign].
+  final double yogaPindaPerPlanet;
 
   /// Gets Yoga Pinda for a specific planet
   YogaPindaResult? getYogaPindaForPlanet(Planet planet) => yogaPinda[planet];
@@ -743,10 +994,10 @@ class ShodhyaPindaResult {
 
   /// Overall strength assessment
   ShodhyaStrength get overallStrength {
-    if (averageYogaPinda >= 25) return ShodhyaStrength.veryStrong;
-    if (averageYogaPinda >= 20) return ShodhyaStrength.strong;
-    if (averageYogaPinda >= 15) return ShodhyaStrength.moderate;
-    if (averageYogaPinda >= 10) return ShodhyaStrength.weak;
+    if (yogaPindaPerPlanet >= 25) return ShodhyaStrength.veryStrong;
+    if (yogaPindaPerPlanet >= 20) return ShodhyaStrength.strong;
+    if (yogaPindaPerPlanet >= 15) return ShodhyaStrength.moderate;
+    if (yogaPindaPerPlanet >= 10) return ShodhyaStrength.weak;
     return ShodhyaStrength.veryWeak;
   }
 }
@@ -784,16 +1035,13 @@ const _traditionalYogaPindaMultipliers = [
   1.0, // Pisces
 ];
 
-// Graha (Planetary) Pinda multipliers based on sign lord
-// Traditional: multiply by planet's natural strength factor
+// Graha (Planetary) Pinda multipliers (Graha Gunakara)
 const _grahaPindaMultipliers = {
-  Planet.sun: 1.0,
-  Planet.moon: 1.0,
-  Planet.mars: 1.0,
-  Planet.mercury: 1.0,
-  Planet.jupiter: 1.0,
-  Planet.venus: 1.0,
-  Planet.saturn: 1.0,
-  Planet.meanNode: 0.5, // Nodes get reduced weight
-  Planet.ketu: 0.5,
+  Planet.sun: 5.0,
+  Planet.moon: 5.0,
+  Planet.mars: 8.0,
+  Planet.mercury: 5.0,
+  Planet.jupiter: 10.0,
+  Planet.venus: 7.0,
+  Planet.saturn: 5.0,
 };

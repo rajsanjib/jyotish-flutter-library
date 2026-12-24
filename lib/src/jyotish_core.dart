@@ -5,6 +5,7 @@ import 'package:jyotish/src/systems/ashtakavarga.dart';
 import 'package:jyotish/src/models/calculation_flags.dart';
 import 'package:jyotish/src/systems/dasha.dart';
 import 'package:jyotish/src/models/divisional_chart_type.dart';
+import 'package:jyotish/src/models/full_kundali_report.dart';
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/systems/kp_calculations.dart';
 import 'package:jyotish/src/panchanga/masa.dart';
@@ -30,10 +31,21 @@ import 'package:jyotish/src/strength/house_strength.dart';
 import 'package:jyotish/src/nadi/nadi.dart';
 import 'package:jyotish/src/analysis/progeny.dart';
 import 'package:jyotish/src/analysis/compatibility.dart';
+import 'package:jyotish/src/analysis/yoga.dart';
+import 'package:jyotish/src/analysis/yoga_service.dart';
+import 'package:jyotish/src/analysis/dosha.dart';
+import 'package:jyotish/src/analysis/dosha_service.dart';
 import 'package:jyotish/src/strength/graha_avastha.dart';
 import 'package:jyotish/src/strength/strength_report.dart';
 import 'package:jyotish/src/analysis/event_timing.dart';
 import 'package:jyotish/src/analysis/career_analysis.dart';
+import 'package:jyotish/src/models/varga_configuration.dart';
+import 'package:jyotish/src/models/graha_yuddha.dart';
+import 'package:jyotish/src/analysis/graha_yuddha_service.dart';
+import 'package:jyotish/src/models/prastara_result.dart';
+import 'package:jyotish/src/models/special_lagnas.dart';
+import 'package:jyotish/src/astronomy/special_lagnas_service.dart';
+import 'package:jyotish/src/models/compatibility_report.dart';
 
 import 'package:jyotish/src/transit/sarvatobhadra.dart';
 import 'package:jyotish/src/systems/tajaka.dart';
@@ -44,6 +56,19 @@ import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/systems/dasha_service.dart';
 import 'package:jyotish/src/analysis/divisional_chart_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
+import 'package:jyotish/src/astronomy/eclipse_service.dart';
+import 'package:jyotish/src/astronomy/upagraha_service.dart';
+import 'package:jyotish/src/models/upagrahas.dart';
+import 'package:jyotish/src/models/avakahada.dart';
+import 'package:jyotish/src/astronomy/avakahada_service.dart';
+import 'package:jyotish/src/systems/lal_kitab.dart';
+import 'package:jyotish/src/systems/lal_kitab_service.dart';
+import 'package:jyotish/src/analysis/ghaat_chakra_service.dart';
+import 'package:jyotish/src/analysis/numerology_service.dart';
+import 'package:jyotish/src/analysis/remedies_service.dart';
+import 'package:jyotish/src/analysis/shubh_ghadi_service.dart';
+import 'package:jyotish/src/muhurta/pancha_pakshi_service.dart';
+import 'package:jyotish/src/panchanga/vratha_service.dart';
 import 'package:jyotish/src/systems/kp_service.dart';
 import 'package:jyotish/src/panchanga/masa_service.dart';
 import 'package:jyotish/src/muhurta/muhurta_service.dart';
@@ -77,6 +102,13 @@ import 'package:jyotish/src/analysis/event_timing_service.dart';
 import 'package:jyotish/src/analysis/career_analysis_service.dart';
 import 'package:jyotish/src/transit/sarvatobhadra_service.dart';
 import 'package:jyotish/src/systems/tajaka_service.dart';
+import 'package:jyotish/src/strength/panchang_strength_service.dart';
+import 'package:jyotish/src/astronomy/udaya_lagna_service.dart';
+import 'package:jyotish/src/muhurta/ritual_service.dart';
+import 'package:jyotish/src/muhurta/chandrabalam.dart';
+import 'package:jyotish/src/muhurta/tarabalam.dart';
+import 'package:jyotish/src/muhurta/ritual_elements.dart';
+import 'package:jyotish/src/muhurta/muhurta_scoring_service.dart';
 
 /// The main entry point for the Jyotish library.
 ///
@@ -123,6 +155,7 @@ class Jyotish {
   KPService? _kpService;
   SpecialTransitService? _specialTransitService;
   MuhurtaService? _muhurtaService;
+  MuhurtaScoringService? _muhurtaScoringService;
   ShadbalaService? _shadbalaService;
   MasaService? _masaService;
   SudarshanChakraService? _sudarshanChakraService;
@@ -149,7 +182,130 @@ class Jyotish {
   CareerAnalysisService? _careerAnalysisService;
   SarvatobhadraService? _sarvatobhadraService;
   TajakaService? _tajakaService;
+  PanchangStrengthService? _panchangStrengthService;
+  UdayaLagnaService? _udayaLagnaService;
+  RitualService? _ritualService;
+  GrahaYuddhaService? _grahaYuddhaService;
+  SpecialLagnasService? _specialLagnasService;
+  EclipseService? _eclipseService;
+  YogaService? _yogaService;
+  DoshaService? _doshaService;
+  UpagrahaService? _upagrahaService;
+  PanchaPakshiService? _panchaPakshiService;
+  VrathaService? _vrathaService;
   bool _isInitialized = false;
+
+  /// Access point for specialized systems like Argala, Arudha Pada, etc.
+  JyotishSystems get systems => JyotishSystems(this);
+
+  /// Direct service getters
+  EphemerisService get ephemeris => _ephemerisService!;
+  EclipseService get eclipse => _eclipseService!;
+  UpagrahaService get upagrahas => _upagrahaService!;
+  PanchaPakshiService get panchaPakshi => _panchaPakshiService!;
+  VrathaService get vratha => _vrathaService!;
+  AspectService get aspect => _aspectService!;
+  CareerAnalysisService get careerAnalysis => _careerAnalysisService!;
+  CompatibilityService get compatibility => _compatibilityService!;
+  DivisionalChartService get divisionalChart => _divisionalChartService!;
+  DoshaService get dosha => _doshaService!;
+  EventTimingService get eventTiming => _eventTimingService!;
+  GrahaYuddhaService get grahaYuddha => _grahaYuddhaService!;
+  ProgenyService get progeny => _progenyService!;
+  SudarshanChakraService get sudarshanChakra => _sudarshanChakraService!;
+  VedicChartService get vedicChart => _vedicChartService!;
+  YogaService get yoga => _yogaService!;
+  SpecialLagnasService get specialLagnas => _specialLagnasService!;
+  UdayaLagnaService get udayaLagna => _udayaLagnaService!;
+  ChoghadiyaService get choghadiya => _choghadiyaService!;
+  GowriPanchangamService get gowriPanchangam => _gowriPanchangamService!;
+  HoraService get hora => _horaService!;
+  MuhurtaScoringService get muhurtaScoring => _muhurtaScoringService!;
+  MuhurtaService get muhurta => _muhurtaService!;
+  RitualService get ritual => _ritualService!;
+  NadiService get nadi => _nadiService!;
+  MasaService get masa => _masaService!;
+  PanchangaService get panchanga => _panchangaService!;
+  BhavaBalaService get bhavaBala => _bhavaBalaService!;
+  BhavaChalitService get bhavaChalit => _bhavaChalitService!;
+  GrahaAvasthaService get grahaAvastha => _grahaAvasthaService!;
+  HouseStrengthService get houseStrength => _houseStrengthService!;
+  PanchangStrengthService get panchangStrength => _panchangStrengthService!;
+  PlanetaryRelationshipService get planetaryRelationship =>
+      _planetaryRelationshipService!;
+  StrengthAnalysisService get strengthAnalysis => _strengthAnalysisService!;
+  StrengthReportService get strengthReport => _strengthReportService!;
+  ArgalaService get argala => _argalaService!;
+  ArudhaPadaService get arudhaPada => _arudhaPadaService!;
+  AshtakavargaService get ashtakavarga => _ashtakavargaService!;
+  DashaService get dasha => _dashaService!;
+  JaiminiService get jaimini => _jaiminiService!;
+  KPService get kp => _kpService!;
+  PrashnaService get prashna => _prashnaService!;
+  ShadbalaService get shadbala => _shadbalaService!;
+  TajakaService get tajaka => _tajakaService!;
+  VarshapalService get varshapal => _varshapalService!;
+  GocharaVedhaService get gocharaVedha => _gocharaVedhaService!;
+  SarvatobhadraService get sarvatobhadra => _sarvatobhadraService!;
+  SpecialTransitService get specialTransit => _specialTransitService!;
+  TransitService get transit => _transitService!;
+
+  // ============================================================
+  // ASTROLOGY TIME SERVICE — STATIC CONVENIENCE PROXIES
+  // ============================================================
+
+  /// Converts a local date/time to UTC using an IANA timezone ID.
+  ///
+  /// A convenience proxy for [AstrologyTimeService.localToUtc].
+  /// No initialization required — this is a static utility.
+  ///
+  /// [localDt] - The local date and time to convert.
+  /// [zoneId] - IANA timezone ID (e.g. `'Asia/Kolkata'`, `'America/New_York'`).
+  ///
+  /// Returns a [DateTime] in UTC.
+  static DateTime localToUtc(DateTime localDt, String zoneId) =>
+      AstrologyTimeService.localToUtc(localDt, zoneId);
+
+  /// Returns the UTC offset for a specific timezone at a given date.
+  ///
+  /// A convenience proxy for [AstrologyTimeService.getOffset].
+  /// No initialization required — this is a static utility.
+  ///
+  /// [date] - The date for which to determine the offset (accounts for DST).
+  /// [zoneId] - IANA timezone ID (e.g. `'Asia/Kolkata'`).
+  ///
+  /// Returns a [Duration] representing the offset from UTC.
+  static Duration getTimezoneOffset(DateTime date, String zoneId) =>
+      AstrologyTimeService.getOffset(date, zoneId);
+
+  /// All available IANA timezone IDs.
+  ///
+  /// A convenience proxy for [AstrologyTimeService.availableTimezones].
+  /// No initialization required — this is a static utility.
+  static List<String> get availableTimezones =>
+      AstrologyTimeService.availableTimezones;
+
+  /// Loads custom/updated timezone database bytes at runtime.
+  ///
+  /// A convenience proxy for [AstrologyTimeService.loadDatabase].
+  /// No initialization required — this is a static utility.
+  static void loadTimezoneDatabase(List<int> databaseBytes) =>
+      AstrologyTimeService.loadDatabase(databaseBytes);
+
+  /// Clears all calculation caches in the ephemeris service.
+  void clearCache() {
+    _ephemerisService?.clearCache();
+  }
+
+  /// Returns the Samvatsara year number (1-60, 1=Prabhava) for a given date.
+  ///
+  /// A convenience proxy for [VarshapalService.getCurrentVarshaNumber].
+  /// No initialization required — this is a static utility.
+  static int getCurrentVarshaNumber(DateTime date, {int? referenceYear}) =>
+      VarshapalService.getCurrentVarshaNumber(
+        date,
+        referenceYear: referenceYear,
+      );
 
   /// Initializes the Swiss Ephemeris library.
   ///
@@ -169,6 +325,7 @@ class Jyotish {
       _ephemerisService = EphemerisService();
       await _ephemerisService!.initialize(ephemerisPath: ephemerisPath);
       _vedicChartService = VedicChartService(_ephemerisService!);
+      _divisionalChartService = DivisionalChartService();
       _aspectService = AspectService();
       _transitService = TransitService(_ephemerisService!);
       _dashaService = DashaService();
@@ -186,13 +343,13 @@ class Jyotish {
       _arudhaPadaService = ArudhaPadaService();
       _argalaService = ArgalaService();
       _bhavaBalaService = BhavaBalaService(_shadbalaService!);
-      _jaiminiService = JaiminiService();
+      _jaiminiService = const JaiminiService();
       _prashnaService = PrashnaService(_ephemerisService!);
       _gocharaVedhaService = GocharaVedhaService();
       _strengthAnalysisService = StrengthAnalysisService();
       _varshapalService = VarshapalService(_ephemerisService!);
       _houseStrengthService = HouseStrengthService(_shadbalaService!);
-      _nadiService = NadiService();
+      _nadiService = const NadiService();
       _progenyService = ProgenyService();
       _compatibilityService = CompatibilityService();
       _bhavaChalitService = BhavaChalitService();
@@ -210,11 +367,29 @@ class Jyotish {
         ephemerisService: _ephemerisService!,
       );
       _careerAnalysisService = CareerAnalysisService();
-      _kpService = KPService(_ephemerisService!);
-      _sarvatobhadraService = SarvatobhadraService();
-      _tajakaService = TajakaService();
+      _sarvatobhadraService = const SarvatobhadraService();
+      _tajakaService = const TajakaService();
+      _panchangStrengthService = PanchangStrengthService();
+      _muhurtaScoringService = MuhurtaScoringService(
+        _panchangaService!,
+        _panchangStrengthService!,
+      );
+      _udayaLagnaService = UdayaLagnaService(_ephemerisService!);
+      _ritualService = RitualService();
+      _grahaYuddhaService = const GrahaYuddhaService();
+      _specialLagnasService = const SpecialLagnasService();
+      _eclipseService = EclipseService(_ephemerisService!.bindings);
+      _yogaService = const YogaService();
+      _doshaService = const DoshaService();
+      _upagrahaService = UpagrahaService(_ephemerisService!);
+      _panchaPakshiService = PanchaPakshiService(
+        _ephemerisService!,
+        _panchangaService!,
+      );
+      _vrathaService = VrathaService(_ephemerisService!, _panchangaService!);
       _isInitialized = true;
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to initialize Jyotish: ${e.toString()}',
         originalError: e,
@@ -249,6 +424,7 @@ class Jyotish {
         flags: flags ?? CalculationFlags.defaultFlags(),
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate planet position: ${e.toString()}',
         originalError: e,
@@ -350,6 +526,7 @@ class Jyotish {
     required GeographicLocation location,
     String houseSystem = 'W',
     bool includeOuterPlanets = false,
+    bool includeUpagrahas = false,
     CalculationFlags? flags,
   }) async {
     _ensureInitialized();
@@ -360,6 +537,7 @@ class Jyotish {
         location: location,
         houseSystem: houseSystem,
         includeOuterPlanets: includeOuterPlanets,
+        includeUpagrahas: includeUpagrahas,
         flags: flags,
       );
     } catch (e) {
@@ -371,6 +549,29 @@ class Jyotish {
         originalError: e,
       );
     }
+  }
+
+  /// Alias for [calculateVedicChart] to support legacy code.
+  Future<VedicChart> calculateNatalChart({
+    required DateTime dateTime,
+    required GeographicLocation location,
+    String houseSystem = 'W',
+    bool includeOuterPlanets = false,
+    bool includeUpagrahas = false,
+    CalculationFlags? flags,
+  }) async => calculateVedicChart(
+    dateTime: dateTime,
+    location: location,
+    houseSystem: houseSystem,
+    includeOuterPlanets: includeOuterPlanets,
+    includeUpagrahas: includeUpagrahas,
+    flags: flags,
+  );
+
+  /// Calculates all 11 Upagrahas and Special Points for an existing [chart].
+  Future<UpagrahaResult> calculateUpagrahas(VedicChart chart) async {
+    _ensureInitialized();
+    return _upagrahaService!.calculateUpagrahas(chart);
   }
 
   // ============================================================
@@ -391,10 +592,102 @@ class Jyotish {
   VedicChart getDivisionalChart({
     required VedicChart rashiChart,
     required DivisionalChartType type,
+    VargaConfiguration? config,
   }) {
     // _ensureInitialized(); // Not needed for pure math
     _divisionalChartService ??= DivisionalChartService();
-    return _divisionalChartService!.calculateDivisionalChart(rashiChart, type);
+    return _divisionalChartService!.calculateDivisionalChart(
+      rashiChart,
+      type,
+      config: config,
+    );
+  }
+
+  // ============================================================
+  // ADVANCED FEATURE WRAPPERS
+  // ============================================================
+
+  /// Checks for planetary war (Graha Yuddha) between true planets (Mars, Mercury, Jupiter, Venus, Saturn)
+  /// conjunct within 1 degree in a chart.
+  ///
+  /// Returns [WarDetails] if a war is active, or null otherwise.
+  WarDetails? checkGrahaYuddha(VedicChart chart) {
+    _ensureInitialized();
+    return _grahaYuddhaService!.checkGrahaYuddha(chart);
+  }
+
+  /// Calculates the flat 96-cell binary contribution matrix (8 rows of contributors x 12 signs)
+  /// of bindus/rekhas for a target planet.
+  ///
+  /// Returns [PrastaraResult] containing the binary grid.
+  PrastaraResult calculatePrastaraAshtakavarga(
+    VedicChart chart,
+    Planet planet,
+  ) {
+    _ensureInitialized();
+    return _ashtakavargaService!.calculatePrastaraAshtakavarga(chart, planet);
+  }
+
+  /// Evaluates the 3°45' Kakshya transit of [transitPlanet] at
+  /// [transitLongitude] against [natalChart]'s Prastara Ashtakavarga.
+  KakshyaTransitInfo getKakshyaTransit({
+    required VedicChart natalChart,
+    required Planet transitPlanet,
+    required double transitLongitude,
+  }) {
+    _ensureInitialized();
+    return _ashtakavargaService!.getKakshyaTransit(
+      natalChart: natalChart,
+      transitPlanet: transitPlanet,
+      transitLongitude: transitLongitude,
+    );
+  }
+
+  /// Evaluates Pushkara Navamsha and Pushkara Bhaga for an ecliptic [longitude].
+  PushkaraInfo getPushkaraInfo(
+    double longitude, {
+    double bhagaOrbDegrees = 1.0,
+  }) {
+    _ensureInitialized();
+    return _divisionalChartService!.getPushkaraInfo(
+      longitude,
+      bhagaOrbDegrees: bhagaOrbDegrees,
+    );
+  }
+
+  /// Calculates special time-proportionate and mathematical wealth and power lagnas
+  /// (Hora Lagna, Ghati Lagna, and Sree Lagna).
+  ///
+  /// [sunLongitudeAtSunrise] optionally pins the anchor exactly; when omitted it
+  /// is derived by rewinding the chart's Sun using its own `longitudeSpeed`.
+  ///
+  /// Returns [SpecialLagnas] containing the calculated degrees.
+  SpecialLagnas calculateSpecialLagnas(
+    VedicChart chart,
+    DateTime sunrise, {
+    double? sunLongitudeAtSunrise,
+  }) {
+    _ensureInitialized();
+    return _specialLagnasService!.calculateSpecialLagnas(
+      chart,
+      sunrise,
+      sunLongitudeAtSunrise: sunLongitudeAtSunrise,
+    );
+  }
+
+  /// Generates a comprehensive Marriage Compatibility Report for two charts.
+  /// Evaluates Ashtakoota Gunas, Nadi/Bhakoot doshas, Manglik status, and cancels/remedies.
+  ///
+  /// Returns a [CompatibilityReport] with unified details.
+  CompatibilityReport calculateCompatibilityReport(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    _ensureInitialized();
+    return _compatibilityService!.calculateCompatibilityReport(
+      boyChart,
+      girlChart,
+    );
   }
 
   // ============================================================
@@ -434,13 +727,14 @@ class Jyotish {
 
     try {
       final positions = await getMultiplePlanetPositions(
-        planets: [...Planet.traditionalPlanets, Planet.meanNode],
+        planets: [...Planet.traditionalPlanets, Planet.meanNode, Planet.ketu],
         dateTime: dateTime,
         location: location,
       );
 
       return _aspectService!.calculateAspects(positions, config: config);
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate aspects: ${e.toString()}',
         originalError: e,
@@ -464,13 +758,14 @@ class Jyotish {
 
     try {
       final positions = await getMultiplePlanetPositions(
-        planets: [...Planet.traditionalPlanets, Planet.meanNode],
+        planets: [...Planet.traditionalPlanets, Planet.meanNode, Planet.ketu],
         dateTime: dateTime,
         location: location,
       );
 
       return _aspectService!.getAspectsForPlanet(planet, positions);
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate aspects for planet: ${e.toString()}',
         originalError: e,
@@ -490,9 +785,24 @@ class Jyotish {
   }) {
     _ensureInitialized();
 
-    final positions = <Planet, PlanetPosition>{};
-    for (final entry in chart.planets.entries) {
-      positions[entry.key] = entry.value.position;
+    final positions = Map<Planet, PlanetPosition>.from(
+      chart.planets.map((k, v) => MapEntry(k, v.position)),
+    );
+
+    // Explicitly add nodes if they aren't in the main map
+    if (config.includeNodes) {
+      positions[Planet.meanNode] = chart.rahu.position;
+      // Ketu is always opposite to Rahu
+      positions[Planet.ketu] = PlanetPosition(
+        planet: Planet.ketu,
+        longitude: chart.ketu.longitude,
+        latitude: chart.ketu.latitude,
+        distance: chart.ketu.distance,
+        longitudeSpeed: chart.ketu.longitudeSpeed,
+        latitudeSpeed: -chart.rahu.position.latitudeSpeed,
+        distanceSpeed: chart.rahu.position.distanceSpeed,
+        dateTime: chart.dateTime,
+      );
     }
 
     return _aspectService!.calculateAspects(positions, config: config);
@@ -534,6 +844,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate transits: ${e.toString()}',
         originalError: e,
@@ -585,6 +896,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to find transit events: ${e.toString()}',
         originalError: e,
@@ -775,7 +1087,8 @@ class Jyotish {
   /// 2. Ekadhipati Shodhana (Reduction for same lordship)
   /// 3. Shodhya Pinda calculation
   AshtakavargaWithShodhana calculateAshtakavargaWithShodhana(
-      VedicChart natalChart) {
+    VedicChart natalChart,
+  ) {
     _ensureInitialized();
     final raw = _ashtakavargaService!.calculateAshtakavarga(natalChart);
     final trikona = _ashtakavargaService!.applyTrikonaShodhana(raw);
@@ -979,6 +1292,8 @@ class Jyotish {
   Future<Panchanga> calculatePanchanga({
     required DateTime dateTime,
     required GeographicLocation location,
+    double atmosphericPressure = 0.0,
+    double atmosphericTemperature = 0.0,
   }) async {
     _ensureInitialized();
 
@@ -986,8 +1301,11 @@ class Jyotish {
       return await _panchangaService!.calculatePanchanga(
         dateTime: dateTime,
         location: location,
+        atmosphericPressure: atmosphericPressure,
+        atmosphericTemperature: atmosphericTemperature,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate Panchanga: ${e.toString()}',
         originalError: e,
@@ -1008,6 +1326,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Tithi: ${e.toString()}',
         originalError: e,
@@ -1048,6 +1367,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Nakshatra: ${e.toString()}',
         originalError: e,
@@ -1068,6 +1388,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Yoga: ${e.toString()}',
         originalError: e,
@@ -1088,6 +1409,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Karana: ${e.toString()}',
         originalError: e,
@@ -1116,6 +1438,30 @@ class Jyotish {
     );
   }
 
+  /// Finds the exact end time of the current Nakshatra.
+  Future<DateTime> getNakshatraEndTime({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+    return await _panchangaService!.getNakshatraEndTime(
+      dateTime: dateTime,
+      location: location,
+    );
+  }
+
+  /// Finds the exact end time of the current Yoga.
+  Future<DateTime> getYogaEndTime({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+    return await _panchangaService!.getYogaEndTime(
+      dateTime: dateTime,
+      location: location,
+    );
+  }
+
   // ============================================================
   // MUHURTA EXTENSIONS (Hora, Choghadiya, Gowri)
   // ============================================================
@@ -1126,8 +1472,10 @@ class Jyotish {
     required GeographicLocation location,
   }) async {
     _ensureInitialized();
-    return await _horaService!
-        .getCurrentHora(dateTime: dateTime, location: location);
+    return await _horaService!.getCurrentHora(
+      dateTime: dateTime,
+      location: location,
+    );
   }
 
   /// Gets Horas for a complete day.
@@ -1154,8 +1502,10 @@ class Jyotish {
     required GeographicLocation location,
   }) async {
     _ensureInitialized();
-    return await _choghadiyaService!
-        .getCurrentChoghadiya(dateTime: dateTime, location: location);
+    return await _choghadiyaService!.getCurrentChoghadiya(
+      dateTime: dateTime,
+      location: location,
+    );
   }
 
   /// Gets the current Gowri Panchangam.
@@ -1164,18 +1514,38 @@ class Jyotish {
     required GeographicLocation location,
   }) async {
     _ensureInitialized();
-    return await _gowriPanchangamService!
-        .getCurrentGowriPanchangam(dateTime: dateTime, location: location);
+    return await _gowriPanchangamService!.getCurrentGowriPanchangam(
+      dateTime: dateTime,
+      location: location,
+    );
   }
 
   // ============================================================
   // JAIMINI ASTROLOGY (Arudha, Argala, Karakamsa, Drishti)
   // ============================================================
 
-  /// Gets the Atmakaraka (planet with highest degree).
-  Planet getAtmakaraka(VedicChart chart) {
+  /// Returns all 7 (or 8) Chara Karakas ranked by degree.
+  ///
+  /// [useEightKarakaScheme] - if true (default), uses the 8-karaka scheme
+  /// (includes Rahu). If false, uses the classical 7-karaka scheme.
+  CharaKarakaResult getCharaKarakas(
+    VedicChart chart, {
+    bool useEightKarakaScheme = true,
+  }) {
     _ensureInitialized();
-    return _jaiminiService!.getAtmakaraka(chart);
+    return _jaiminiService!.getCharaKarakas(
+      chart,
+      useEightKarakaScheme: useEightKarakaScheme,
+    );
+  }
+
+  /// Gets the Atmakaraka (planet with highest degree).
+  Planet getAtmakaraka(VedicChart chart, {bool useEightKarakaScheme = true}) {
+    _ensureInitialized();
+    return _jaiminiService!.getAtmakaraka(
+      chart,
+      useEightKarakaScheme: useEightKarakaScheme,
+    );
   }
 
   /// Gets Karakamsa (Atmakaraka in Navamsa).
@@ -1278,6 +1648,7 @@ class Jyotish {
     required GeographicLocation location,
     double atpress = 0.0,
     double attemp = 0.0,
+    bool hinduRising = false,
   }) async {
     _ensureInitialized();
 
@@ -1287,8 +1658,10 @@ class Jyotish {
         location: location,
         atpress: atpress,
         attemp: attemp,
+        hinduRising: hinduRising,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate sunrise/sunset: ${e.toString()}',
         originalError: e,
@@ -1319,6 +1692,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get planet visibility: ${e.toString()}',
         originalError: e,
@@ -1346,6 +1720,7 @@ class Jyotish {
         eclipseType: eclipseType ?? EclipseType.any,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get eclipse data: ${e.toString()}',
         originalError: e,
@@ -1379,6 +1754,7 @@ class Jyotish {
         upperCulmination: upperCulmination,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate meridian transit: ${e.toString()}',
         originalError: e,
@@ -1421,6 +1797,7 @@ class Jyotish {
       );
       return result;
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate rise/set: ${e.toString()}',
         originalError: e,
@@ -1431,21 +1808,6 @@ class Jyotish {
   // ============================================================
   // ASHTAKAVARGA CALCULATIONS
   // ============================================================
-
-  /// Calculates the complete Ashtakavarga system for a birth chart.
-  ///
-  /// Ashtakavarga evaluates planetary strength by counting bindus
-  /// contributed by each planet in each sign.
-  ///
-  /// [natalChart] - The birth chart
-  ///
-  /// Returns [Ashtakavarga] with Bhinnashtakavarga and Sarvashtakavarga.
-  ///
-  /// Example:
-  /// ```dart
-  /// final ashtakavarga = jyotish.calculateAshtakavarga(natalChart);
-  /// print('1st House Points: ${ashtakavarga.getTotalBindusForHouse(1)}');
-  /// ```
 
   /// Analyzes transit favorability using Ashtakavarga scores.
   ///
@@ -1469,6 +1831,7 @@ class Jyotish {
         transitDate: transitDate,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to analyze Ashtakavarga transit: ${e.toString()}',
         originalError: e,
@@ -1479,10 +1842,7 @@ class Jyotish {
   /// Gets favorable transit signs based on Ashtakavarga.
   ///
   /// Returns signs with more than 28 bindus in Sarvashtakavarga.
-  List<int> getFavorableTransitSigns(
-    Ashtakavarga ashtakavarga,
-    Planet planet,
-  ) {
+  List<int> getFavorableTransitSigns(Ashtakavarga ashtakavarga, Planet planet) {
     _ensureInitialized();
     return _ashtakavargaService!.getFavorableTransitSigns(ashtakavarga, planet);
   }
@@ -1581,6 +1941,7 @@ class Jyotish {
         useNewAyanamsa: useNewAyanamsa,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate KP data: ${e.toString()}',
         originalError: e,
@@ -1598,6 +1959,12 @@ class Jyotish {
   Planet? getSubSubLord(double longitude) {
     _ensureInitialized();
     return _kpService!.getSubSubLord(longitude);
+  }
+
+  /// Gets the Sub-Sub-Sub-Lord for a specific longitude.
+  Planet? getSubSubSubLord(double longitude) {
+    _ensureInitialized();
+    return _kpService!.getSubSubSubLord(longitude);
   }
 
   /// Gets house group significators for a chart.
@@ -1682,8 +2049,9 @@ class Jyotish {
       );
 
       // Convert to KP divisions (ayanamsa-adjusted)
-      final transitDivisions =
-          _kpService!.calculateTransitKPDivisions(transitRawPositions);
+      final transitDivisions = _kpService!.calculateTransitKPDivisions(
+        transitRawPositions,
+      );
 
       return _kpService!.compareTransitToNatal(
         natalKP: resolvedNatalKP,
@@ -1778,6 +2146,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate special transits: ${e.toString()}',
         originalError: e,
@@ -1821,6 +2190,11 @@ class Jyotish {
     required DateTime sunrise,
     required DateTime sunset,
     required GeographicLocation location,
+    List<(int tithiNumber, DateTime start, DateTime end)>? tithiPeriods,
+    List<(int nakshatraNumber, DateTime start, DateTime end)>? nakshatraPeriods,
+    List<(int nakshatraNumber, DateTime start, DateTime end)>?
+    sunNakshatraPeriods,
+    List<(int lagnaRashiIndex, DateTime start, DateTime end)>? lagnaPeriods,
   }) {
     _ensureInitialized();
 
@@ -1830,10 +2204,69 @@ class Jyotish {
         sunrise: sunrise,
         sunset: sunset,
         location: location,
+        tithiPeriods: tithiPeriods,
+        nakshatraPeriods: nakshatraPeriods,
+        sunNakshatraPeriods: sunNakshatraPeriods,
+        lagnaPeriods: lagnaPeriods,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate Muhurta: ${e.toString()}',
+        originalError: e,
+      );
+    }
+  }
+
+  /// Calculates a comprehensive suitability score (0-100) for a given date/time and location.
+  ///
+  /// If birth details are provided, includes personal factors like Tarabalam and Chandrabalam.
+  Future<MuhurtaScoreResult> calculateMuhurtaScore({
+    required DateTime dateTime,
+    required GeographicLocation location,
+    int? birthNakshatraIndex,
+    int? birthRashiIndex,
+  }) async {
+    _ensureInitialized();
+    try {
+      return await _muhurtaScoringService!.calculateMuhurtaScore(
+        dateTime: dateTime,
+        location: location,
+        birthNakshatraIndex: birthNakshatraIndex,
+        birthRashiIndex: birthRashiIndex,
+      );
+    } catch (e) {
+      if (e is JyotishException) rethrow;
+      throw JyotishException(
+        'Failed to calculate Muhurta suitability score: ${e.toString()}',
+        originalError: e,
+      );
+    }
+  }
+
+  /// Scans a given time window using the specified steps to find and rank the most auspicious Muhurtas.
+  Future<List<MuhurtaScoreResult>> scanMuhurtaSuitability({
+    required DateTime startDateTime,
+    required DateTime endDateTime,
+    required GeographicLocation location,
+    required Duration step,
+    int? birthNakshatraIndex,
+    int? birthRashiIndex,
+  }) async {
+    _ensureInitialized();
+    try {
+      return await _muhurtaScoringService!.scanMuhurtaSuitability(
+        startDateTime: startDateTime,
+        endDateTime: endDateTime,
+        location: location,
+        step: step,
+        birthNakshatraIndex: birthNakshatraIndex,
+        birthRashiIndex: birthRashiIndex,
+      );
+    } catch (e) {
+      if (e is JyotishException) rethrow;
+      throw JyotishException(
+        'Failed to scan Muhurta suitability: ${e.toString()}',
         originalError: e,
       );
     }
@@ -1867,17 +2300,19 @@ class Jyotish {
     );
   }
 
-  /// Gets inauspicious periods (Rahukalam, Gulikalam, Yamagandam) for a day.
+  /// Gets inauspicious periods (Rahukalam, Gulikalam, Yamagandam, Durmuhurtam, and optional Varjyam) for a day.
   InauspiciousPeriods getInauspiciousPeriods({
     required DateTime date,
     required DateTime sunrise,
     required DateTime sunset,
+    List<(int nakshatraNumber, DateTime start, DateTime end)>? nakshatraPeriods,
   }) {
     _ensureInitialized();
     return _muhurtaService!.getInauspiciousPeriods(
       date: date,
       sunrise: sunrise,
       sunset: sunset,
+      nakshatraPeriods: nakshatraPeriods,
     );
   }
 
@@ -1927,13 +2362,13 @@ class Jyotish {
   /// );
   ///
   /// for (final mahadasha in charaDasha.allMahadashas) {
-  ///   print('${mahadasha.rashi?.name}: ${mahadasha.startDate} - ${mahadasha.endDate}');
+  ///   print('${mahadasha.rashi?.label}: ${mahadasha.startDate} - ${mahadasha.endDate}');
   ///   for (final antardasha in mahadasha.subPeriods) {
-  ///     print('  ${antardasha.rashi?.name}: ${antardasha.startDate} - ${antardasha.endDate}');
+  ///     print('  ${antardasha.rashi?.label}: ${antardasha.startDate} - ${antardasha.endDate}');
   ///   }
   /// }
   /// ```
-  Future<DashaResult> getCharaDasha({
+  Future<CharaDashaResult> getCharaDasha({
     required VedicChart natalChart,
     int levels = 3,
   }) async {
@@ -1945,7 +2380,7 @@ class Jyotish {
   ///
   /// [chart] - The Vedic chart
   /// [levels] - Number of dasha levels
-  Future<DashaResult> getNarayanaDasha({
+  Future<NarayanaDashaResult> getNarayanaDasha({
     required VedicChart chart,
     int levels = 3,
   }) async {
@@ -1962,37 +2397,12 @@ class Jyotish {
     required VedicChart natalChart,
   }) {
     _ensureInitialized();
+    final matrix = _planetaryRelationshipService!.getAllRelationships(
+      natalChart,
+    );
     final results = <PlanetaryRelationship>[];
-    final traditional = Planet.traditionalPlanets;
-
-    for (var i = 0; i < traditional.length; i++) {
-      final p1 = traditional[i];
-      final info1 = natalChart.planets[p1];
-      if (info1 == null) continue;
-
-      for (var j = 0; j < traditional.length; j++) {
-        if (i == j) continue;
-        final p2 = traditional[j];
-        final info2 = natalChart.planets[p2];
-        if (info2 == null) continue;
-
-        final natural = RelationshipCalculator.naturalRelationships[p1]?[p2] ??
-            RelationshipType.neutral;
-
-        final temporary =
-            RelationshipCalculator.calculateTemporary(info1.house, info2.house);
-
-        final compound =
-            RelationshipCalculator.calculateCompound(natural, temporary);
-
-        results.add(PlanetaryRelationship(
-          planet: p1,
-          otherPlanet: p2,
-          natural: natural,
-          temporary: temporary,
-          compound: compound,
-        ));
-      }
+    for (final row in matrix.values) {
+      results.addAll(row.values);
     }
     return results;
   }
@@ -2024,7 +2434,8 @@ class Jyotish {
   void _ensureInitialized() {
     if (!_isInitialized) {
       throw JyotishException(
-          'Jyotish library not initialized. Call initialize() first.');
+        'Jyotish library not initialized. Call initialize() first.',
+      );
     }
   }
 
@@ -2056,6 +2467,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate Hora Lords for day: ${e.toString()}',
         originalError: e,
@@ -2105,6 +2517,7 @@ class Jyotish {
         type: type,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate Masa: ${e.toString()}',
         originalError: e,
@@ -2121,7 +2534,10 @@ class Jyotish {
     required GeographicLocation location,
   }) async {
     return getMasa(
-        dateTime: dateTime, location: location, type: MasaType.amanta);
+      dateTime: dateTime,
+      location: location,
+      type: MasaType.amanta,
+    );
   }
 
   /// Calculates lunar month using Purnimanta system.
@@ -2133,7 +2549,10 @@ class Jyotish {
     required GeographicLocation location,
   }) async {
     return getMasa(
-        dateTime: dateTime, location: location, type: MasaType.purnimanta);
+      dateTime: dateTime,
+      location: location,
+      type: MasaType.purnimanta,
+    );
   }
 
   /// Gets Sudarshan Chakra strength.
@@ -2171,10 +2590,7 @@ class Jyotish {
     final planetInfo = chart.planets[planet];
     if (planetInfo == null) return 0.0;
 
-    return _shadbalaService!.calculateVimshopakaBala(
-      planet,
-      chart,
-    );
+    return _shadbalaService!.calculateVimshopakaBala(planet, chart);
   }
 
   /// Calculates Ishtaphala (auspicious potential) for a planet.
@@ -2256,47 +2672,119 @@ class Jyotish {
     return _strengthAnalysisService!.getAllPlanetsVimshopakBala(chart);
   }
 
+  /// Calculates 20-fold strength for all planets asynchronously.
+  Future<Map<Planet, VimshopakBala>> getAllPlanetsVimshopakBalaAsync(
+    VedicChart chart,
+  ) async {
+    _ensureInitialized();
+    return await _strengthAnalysisService!.getAllPlanetsVimshopakBalaAsync(
+      chart,
+    );
+  }
+
   // ============================================================
   // GOCHARA VEDHA (TRANSIT OBSTRUCTION)
   // ============================================================
 
   /// Calculates Gochara Vedha for a specific transit planet.
   ///
-  /// [transitPlanet] - The planet in transit
+  /// [transitPlanet] - The planet in transit (Planet object or name)
   /// [houseFromMoon] - House position from natal Moon (1-12)
-  /// [moonNakshatra] - Current Moon's nakshatra (1-27)
+  /// [moonNakshatra] - Current Moon's nakshatra (number 1-27 or name)
   /// [otherTransits] - Map of other planets to their house from Moon
   ///
   /// Returns [VedhaResult] with obstruction details.
-  VedhaResult calculateGocharaVedha({
-    required Planet transitPlanet,
+  Future<VedhaResult> calculateGocharaVedha({
+    required dynamic transitPlanet,
     required int houseFromMoon,
-    required int moonNakshatra,
-    required Map<Planet, int> otherTransits,
-  }) {
+    dynamic moonNakshatra,
+    Map<dynamic, int> otherTransits = const {},
+  }) async {
     _ensureInitialized();
+
+    final Planet planet = transitPlanet is Planet
+        ? transitPlanet
+        : Planet.fromName(transitPlanet.toString()) ?? Planet.sun;
+
+    final int nakNumber = moonNakshatra is int
+        ? moonNakshatra
+        : (moonNakshatra != null
+              ? _getNakshatraNumber(moonNakshatra.toString())
+              : 1);
+
+    final Map<Planet, int> resolvedOtherTransits = {};
+    otherTransits.forEach((key, value) {
+      final p = key is Planet ? key : Planet.fromName(key.toString());
+      if (p != null) resolvedOtherTransits[p] = value;
+    });
+
     return _gocharaVedhaService!.calculateVedha(
-      transitPlanet: transitPlanet,
+      transitPlanet: planet,
       houseFromMoon: houseFromMoon,
-      moonNakshatra: moonNakshatra,
-      otherTransits: otherTransits,
+      moonNakshatra: nakNumber,
+      otherTransits: resolvedOtherTransits,
     );
+  }
+
+  int _getNakshatraNumber(String name) {
+    const names = [
+      'Ashwini',
+      'Bharani',
+      'Krittika',
+      'Rohini',
+      'Mrigashira',
+      'Ardra',
+      'Punarvasu',
+      'Pushya',
+      'Ashlesha',
+      'Magha',
+      'Purva Phalguni',
+      'Uttara Phalguni',
+      'Hasta',
+      'Chitra',
+      'Swati',
+      'Vishakha',
+      'Anuradha',
+      'Jyeshtha',
+      'Mula',
+      'Purva Ashadha',
+      'Uttara Ashadha',
+      'Shravana',
+      'Dhanishta',
+      'Shatabhisha',
+      'Purva Bhadrapada',
+      'Uttara Bhadrapada',
+      'Revati',
+    ];
+    final idx = names.indexWhere((n) => n.toLowerCase() == name.toLowerCase());
+    return idx == -1 ? 1 : idx + 1;
   }
 
   /// Calculates Gochara Vedha for multiple planets needed for a chart.
   ///
   /// [transits] - Map of planets to their house positions from Moon
-  /// [moonNakshatra] - Current Moon's nakshatra
+  /// [moonNakshatra] - Current Moon's nakshatra (number or name)
   ///
   /// Returns list of [VedhaResult].
-  List<VedhaResult> calculateMultipleGocharaVedha({
-    required Map<Planet, int> transits,
-    required int moonNakshatra,
-  }) {
+  Future<List<VedhaResult>> calculateMultipleGocharaVedha({
+    required Map<dynamic, int> transits,
+    required dynamic moonNakshatra,
+  }) async {
     _ensureInitialized();
+
+    final int nakNumber = moonNakshatra is int
+        ? moonNakshatra
+        : _getNakshatraNumber(moonNakshatra.toString());
+
+    final Map<Planet, int> resolvedTransits = {};
+    transits.forEach((key, value) {
+      final p = key is Planet ? key : Planet.fromName(key.toString());
+      if (p != null) resolvedTransits[p] = value;
+    });
+
     return _gocharaVedhaService!.calculateMultipleVedha(
-      transits: transits,
-      moonNakshatra: moonNakshatra,
+      transits: resolvedTransits,
+      moonNakshatra: nakNumber,
     );
   }
 
@@ -2305,25 +2793,29 @@ class Jyotish {
   /// Mutual Vedha occurs when two planets obstruct each other,
   /// effectively canceling out both results.
   ///
-  /// [planet1] - First planet
+  /// [planet1] - First planet (Planet or name)
   /// [house1] - First planet's house from Moon
-  /// [planet2] - Second planet
+  /// [planet2] - Second planet (Planet or name)
   /// [house2] - Second planet's house from Moon
   ///
   /// Returns true if there's mutual obstruction
   bool hasMutualVedha(
-    Planet planet1,
+    dynamic planet1,
     int house1,
-    Planet planet2,
+    dynamic planet2,
     int house2,
   ) {
     _ensureInitialized();
-    return _gocharaVedhaService!.hasMutualVedha(
-      planet1,
-      house1,
-      planet2,
-      house2,
-    );
+    final p1 = planet1 is Planet
+        ? planet1
+        : Planet.fromName(planet1.toString());
+    final p2 = planet2 is Planet
+        ? planet2
+        : Planet.fromName(planet2.toString());
+
+    if (p1 == null || p2 == null) return false;
+
+    return _gocharaVedhaService!.hasMutualVedha(p1, house1, p2, house2);
   }
 
   /// Finds the best transit periods without Vedha.
@@ -2371,8 +2863,81 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Samvatsara: ${e.toString()}',
+        originalError: e,
+      );
+    }
+  }
+
+  /// Gets Samvat information (Vikram Samvat, Shaka Samvat, Gujarati Samvat, Samvatsara).
+  ///
+  /// [dateTime] - The date to calculate for
+  /// [location] - Geographic location
+  Future<SamvatInfo> getSamvatInfo({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+
+    try {
+      return await _masaService!.getSamvatInfo(
+        dateTime: dateTime,
+        location: location,
+      );
+    } catch (e) {
+      if (e is JyotishException) rethrow;
+      throw JyotishException(
+        'Failed to get Samvat info: ${e.toString()}',
+        originalError: e,
+      );
+    }
+  }
+
+  /// Gets the solar half-year (Ayana: Uttarayana or Dakshinayana).
+  ///
+  /// [dateTime] - The date to calculate for
+  /// [location] - Geographic location
+  Future<Ayana> getAyana({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+
+    try {
+      return await _masaService!.getAyana(
+        dateTime: dateTime,
+        location: location,
+      );
+    } catch (e) {
+      if (e is JyotishException) rethrow;
+      throw JyotishException(
+        'Failed to get Ayana: ${e.toString()}',
+        originalError: e,
+      );
+    }
+  }
+
+  /// Gets the solar date (Pravishte / Gata - solar day and solar sign month).
+  ///
+  /// [dateTime] - The date to calculate for
+  /// [location] - Geographic location
+  Future<PravishteInfo> getPravishte({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+
+    try {
+      return await _masaService!.getPravishte(
+        dateTime: dateTime,
+        location: location,
+      );
+    } catch (e) {
+      if (e is JyotishException) rethrow;
+      throw JyotishException(
+        'Failed to get Pravishte: ${e.toString()}',
         originalError: e,
       );
     }
@@ -2399,6 +2964,7 @@ class Jyotish {
         type: type,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Masa list: ${e.toString()}',
         originalError: e,
@@ -2434,6 +3000,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Ritu details: ${e.toString()}',
         originalError: e,
@@ -2462,6 +3029,7 @@ class Jyotish {
         houseSystem: houseSystem,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate houses: ${e.toString()}',
         originalError: e,
@@ -2512,6 +3080,7 @@ class Jyotish {
         location: location,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Nakshatra with Abhijit: ${e.toString()}',
         originalError: e,
@@ -2581,6 +3150,7 @@ class Jyotish {
 
       return _masaService!.calculateNakshatraFromLongitude(position.longitude);
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to get Nakshatra for ${planet.displayName}: ${e.toString()}',
         originalError: e,
@@ -2649,6 +3219,34 @@ class Jyotish {
     _ensureInitialized();
     return _panchangaService!.getTithiJunction(
       targetTithiNumber: targetTithiNumber,
+      startDate: startDate,
+      location: location,
+    );
+  }
+
+  /// Gets the exact junction (change point) of a specific Nakshatra.
+  Future<DateTime> getNakshatraJunction({
+    required int targetNakshatraNumber,
+    required DateTime startDate,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+    return _panchangaService!.getNakshatraJunction(
+      targetNakshatraNumber: targetNakshatraNumber,
+      startDate: startDate,
+      location: location,
+    );
+  }
+
+  /// Gets the exact junction (change point) of a specific Yoga.
+  Future<DateTime> getYogaJunction({
+    required int targetYogaNumber,
+    required DateTime startDate,
+    required GeographicLocation location,
+  }) async {
+    _ensureInitialized();
+    return _panchangaService!.getYogaJunction(
+      targetYogaNumber: targetYogaNumber,
       startDate: startDate,
       location: location,
     );
@@ -2723,7 +3321,8 @@ class Jyotish {
 
   /// Calculates enhanced Bhava Bala with Vimsopaka integration.
   Future<Map<int, EnhancedBhavaBalaResult>> getEnhancedBhavaBala(
-      VedicChart chart) async {
+    VedicChart chart,
+  ) async {
     _ensureInitialized();
     return await _houseStrengthService!.calculateEnhancedBhavaBala(chart);
   }
@@ -2734,9 +3333,18 @@ class Jyotish {
     return _houseStrengthService!.calculateVimsopakaBala(chart);
   }
 
+  /// Calculates Vimsopaka Bala asynchronously using an isolate.
+  Future<Map<Planet, VimsopakaBalaResult>> getVimsopakaBalaAsync(
+    VedicChart chart,
+  ) async {
+    _ensureInitialized();
+    return await _houseStrengthService!.calculateVimsopakaBalaAsync(chart);
+  }
+
   /// Extracts the house strength summary from Bhava Bala results.
   HouseStrengthSummary getHouseStrengthSummary(
-      Map<int, EnhancedBhavaBalaResult> results) {
+    Map<int, EnhancedBhavaBalaResult> results,
+  ) {
     _ensureInitialized();
     return _houseStrengthService!.getHouseStrengthSummary(results);
   }
@@ -2803,13 +3411,21 @@ class Jyotish {
     return _progenyService!.detectChildYogas(chart);
   }
 
+  /// Detects general natal, Raja, and Nabhasa yogas in the chart.
+  List<NatalYoga> detectNatalYogas(VedicChart chart) {
+    _ensureInitialized();
+    return _yogaService!.detectNatalYogas(chart);
+  }
+
   // ============================================================
   // MARRIAGE COMPATIBILITY (KUNDLI MILAN)
   // ============================================================
 
   /// Calculates compatibility between two charts.
   CompatibilityResult calculateCompatibility(
-      VedicChart boyChart, VedicChart girlChart) {
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
     _ensureInitialized();
     return _compatibilityService!.calculateCompatibility(boyChart, girlChart);
   }
@@ -2818,6 +3434,30 @@ class Jyotish {
   int calculateVashya(VedicChart boyChart, VedicChart girlChart) {
     _ensureInitialized();
     return _compatibilityService!.calculateVashya(boyChart, girlChart);
+  }
+
+  /// Calculates Yoni compatibility score (0-4 pts) between two Nakshatras.
+  int calculateYoni(String boyNakshatra, String girlNakshatra) {
+    _ensureInitialized();
+    return _compatibilityService!.calculateYoni(boyNakshatra, girlNakshatra);
+  }
+
+  /// Calculates Dasha compatibility between two charts.
+  DashaCompatibility calculateDashaCompatibility(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    _ensureInitialized();
+    return _compatibilityService!.calculateDashaCompatibility(
+      boyChart,
+      girlChart,
+    );
+  }
+
+  /// Checks for all doshas (Nadi, Bhakoot, Manglik) between two charts.
+  DoshaCheck checkDoshas(VedicChart boyChart, VedicChart girlChart) {
+    _ensureInitialized();
+    return _compatibilityService!.checkDoshas(boyChart, girlChart);
   }
 
   /// Calculates Guna Milan (Ashtakoota) scores.
@@ -2840,9 +3480,65 @@ class Jyotish {
 
   /// Checks for Bhakoot Dosha between two charts.
   BhakootDoshaResult checkBhakootDosha(
-      VedicChart boyChart, VedicChart girlChart) {
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
     _ensureInitialized();
     return _compatibilityService!.checkBhakootDosha(boyChart, girlChart);
+  }
+
+  /// Analyzes a chart and produces a full report of natal doshas.
+  FullDoshaReport checkNatalDoshas(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.calculateFullDoshaReport(chart);
+  }
+
+  /// Checks for Kala Sarpa Dosha in a chart.
+  KalaSarpaDoshaResult checkKalaSarpaDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkKalaSarpaDosha(chart);
+  }
+
+  /// Checks for Manglik Dosha using BV Raman's 17 exceptions.
+  ManglikDoshaResult checkManglikDoshaWithRamanExceptions(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkManglikDoshaWithRamanExceptions(chart);
+  }
+
+  /// Checks for Pitru Dosha in a chart.
+  PitruDoshaResult checkPitruDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkPitruDosha(chart);
+  }
+
+  /// Checks for Guru Chandala Dosha in a chart.
+  GuruChandalaDoshaResult checkGuruChandalaDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkGuruChandalaDosha(chart);
+  }
+
+  /// Checks for Ganda Moola Dosha in a chart.
+  GandaMoolaDoshaResult checkGandaMoolaDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkGandaMoolaDosha(chart);
+  }
+
+  /// Checks for Kalathra Dosha in a chart.
+  KalathraDoshaResult checkKalathraDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkKalathraDosha(chart);
+  }
+
+  /// Checks for Ghata Dosha (Mars/Saturn conjunction) in a chart.
+  ConjunctionDoshaResult checkGhataDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkGhataDosha(chart);
+  }
+
+  /// Checks for Shrapit Dosha (Saturn/Rahu conjunction) in a chart.
+  ConjunctionDoshaResult checkShrapitDosha(VedicChart chart) {
+    _ensureInitialized();
+    return _doshaService!.checkShrapitDosha(chart);
   }
 
   // ============================================================
@@ -2910,9 +3606,7 @@ class Jyotish {
   /// print(sunSaturn.compound);  // great enemy / neutral
   /// ```
   Map<Planet, Map<Planet, PlanetaryRelationship>>
-      getPlanetaryRelationshipsMatrix(
-    VedicChart chart,
-  ) {
+  getPlanetaryRelationshipsMatrix(VedicChart chart) {
     _ensureInitialized();
     return _planetaryRelationshipService!.getAllRelationships(chart);
   }
@@ -2937,8 +3631,11 @@ class Jyotish {
     VedicChart chart,
   ) {
     _ensureInitialized();
-    return _planetaryRelationshipService!
-        .getRelationship(planet, otherPlanet, chart);
+    return _planetaryRelationshipService!.getRelationship(
+      planet,
+      otherPlanet,
+      chart,
+    );
   }
 
   // ============================================================
@@ -2981,7 +3678,9 @@ class Jyotish {
 
   /// Extracts a detailed PlanetStrengthReport for a specific planet.
   Future<PlanetStrengthReport> getPlanetStrengthReport(
-      Planet planet, VedicChart chart) async {
+    Planet planet,
+    VedicChart chart,
+  ) async {
     _ensureInitialized();
     return await _strengthReportService!.getPlanetReport(planet, chart);
   }
@@ -2992,7 +3691,8 @@ class Jyotish {
 
   /// Analyzes a time range to find favorable windows for specific events.
   Future<List<EventTimingWindow>> findEventTimingWindows(
-      EventTimingRequest request) async {
+    EventTimingRequest request,
+  ) async {
     _ensureInitialized();
     return await _eventTimingService!.findEventTimingWindows(request);
   }
@@ -3002,12 +3702,12 @@ class Jyotish {
   // ============================================================
 
   /// Performs a career analysis based on the Dashamsha (D-10) chart.
-  D10CareerAnalysis getD10CareerAnalysis({
-    required VedicChart natalChart,
-  }) {
+  D10CareerAnalysis getD10CareerAnalysis({required VedicChart natalChart}) {
     _ensureInitialized();
     final d10 = getDivisionalChart(
-        rashiChart: natalChart, type: DivisionalChartType.d10);
+      rashiChart: natalChart,
+      type: DivisionalChartType.d10,
+    );
     return _careerAnalysisService!.analyzeCareer(d10);
   }
 
@@ -3024,11 +3724,15 @@ class Jyotish {
   }
 
   /// Calculates complete KP data for a birth chart.
-  Future<KPCalculations> getKPCalculations(VedicChart natalChart,
-      {bool useNewAyanamsa = true}) async {
+  Future<KPCalculations> getKPCalculations(
+    VedicChart natalChart, {
+    bool useNewAyanamsa = true,
+  }) async {
     _ensureInitialized();
-    return await _kpService!
-        .calculateKPData(natalChart, useNewAyanamsa: useNewAyanamsa);
+    return await _kpService!.calculateKPData(
+      natalChart,
+      useNewAyanamsa: useNewAyanamsa,
+    );
   }
 
   // ============================================================
@@ -3036,14 +3740,31 @@ class Jyotish {
   // ============================================================
 
   /// Analyzes transits against a natal chart using Sarvatobhadra principles.
-  SarvatobhadraAnalysis analyzeSarvatobhadra({
+  Future<SarvatobhadraAnalysis> analyzeSarvatobhadra({
     required VedicChart natalChart,
-    required Map<Planet, double> transitPositions,
-  }) {
+    required dynamic transitPositions,
+  }) async {
     _ensureInitialized();
+    final Map<Planet, double> resolvedPositions = {};
+
+    if (transitPositions is Map) {
+      transitPositions.forEach((key, value) {
+        final planet = key is Planet ? key : Planet.fromName(key.toString());
+        if (planet != null) {
+          if (value is double) {
+            resolvedPositions[planet] = value;
+          } else if (value is TransitInfo) {
+            resolvedPositions[planet] = value.transitPosition.longitude;
+          } else if (value is num) {
+            resolvedPositions[planet] = value.toDouble();
+          }
+        }
+      });
+    }
+
     return _sarvatobhadraService!.analyzeTransits(
       natalChart: natalChart,
-      transitPositions: transitPositions,
+      transitPositions: resolvedPositions,
     );
   }
 
@@ -3140,10 +3861,1036 @@ class Jyotish {
         timezoneId: location?.timezone,
       );
     } catch (e) {
+      if (e is JyotishException) rethrow;
       throw JyotishException(
         'Failed to calculate ayanamsa: ${e.toString()}',
         originalError: e,
       );
     }
   }
+
+  // ============================================================
+  // PANCHANG STRENGTH (CHANDRABALAM & TARABALAM)
+  // ============================================================
+
+  /// Calculates Chandrabalam (Moon strength) for all 12 Rashis.
+  ///
+  /// Chandrabalam indicates how favourable the current Moon position is for
+  /// each Rashi (ascendant / natal Moon sign). Strong Chandrabalam supports
+  /// auspicious activities; weak Chandrabalam is inauspicious.
+  ///
+  /// [currentMoonNakshatra] - The Moon's current Nakshatra (from [getNakshatra]).
+  ///
+  /// Returns [ChandrabalamInfo] with a strength level for each of the 12 Rashis.
+  ///
+  /// Example:
+  /// ```dart
+  /// final nakshatra = await jyotish.getNakshatra(dateTime: now, location: loc);
+  /// final chandrabalam = jyotish.calculateChandrabalam(
+  ///   currentMoonNakshatra: nakshatra,
+  /// );
+  /// for (final entry in chandrabalam.entries) {
+  ///   print('Rashi ${entry.rashiIndex}: ${entry.level.description}');
+  /// }
+  /// ```
+  ChandrabalamInfo calculateChandrabalam({
+    required NakshatraInfo currentMoonNakshatra,
+  }) {
+    _ensureInitialized();
+    return _panchangStrengthService!.calculateChandrabalam(
+      currentMoonNakshatra: currentMoonNakshatra,
+    );
+  }
+
+  /// Calculates Tarabalam (Star strength) for a specific birth Nakshatra.
+  ///
+  /// Tarabalam classifies the current day's Nakshatra into one of 9 Tara types
+  /// (Janma, Sampat, Vipat, Kshema, Pratyak, Sadhana, Naidhana, Mitra,
+  /// Param Mitra) relative to the native's birth Nakshatra.
+  ///
+  /// [birthNakshatraIndex] - Birth Nakshatra index (0-26, where 0 = Ashwini).
+  /// [currentNakshatra] - Today's Moon Nakshatra (from [getNakshatra]).
+  ///
+  /// Returns [TarabalamInfo] with the Tara type and whether it is auspicious.
+  ///
+  /// Example:
+  /// ```dart
+  /// final nakshatra = await jyotish.getNakshatra(dateTime: now, location: loc);
+  /// final tarabalam = jyotish.calculateTarabalam(
+  ///   birthNakshatraIndex: 4, // Mrigashira = index 4
+  ///   currentNakshatra: nakshatra,
+  /// );
+  /// print('Tara: ${tarabalam.taraType.name}');
+  /// print('Auspicious: ${tarabalam.isAuspicious}');
+  /// ```
+  TarabalamInfo calculateTarabalam({
+    required int birthNakshatraIndex,
+    required NakshatraInfo currentNakshatra,
+  }) {
+    _ensureInitialized();
+    return _panchangStrengthService!.calculateTarabalam(
+      birthNakshatraIndex: birthNakshatraIndex,
+      currentNakshatra: currentNakshatra,
+    );
+  }
+
+  // ============================================================
+  // UDAYA LAGNA (DAILY ASCENDANT PERIODS)
+  // ============================================================
+
+  /// Calculates the 12 Udaya Lagna (rising sign) periods for a full day.
+  ///
+  /// Each of the 12 zodiac signs rises over the horizon for approximately
+  /// 2 hours during a 24-hour period starting from sunrise. These periods
+  /// are used in Muhurta (electional astrology) to determine the Lagna
+  /// that governs a given moment of the day.
+  ///
+  /// [date] - The date for which to calculate Udaya Lagnas.
+  /// [location] - Geographic location.
+  /// [sunrise] - The sunrise time for this date (from [getSunriseSunset]).
+  ///
+  /// Returns a list of [UdayaLagnaPeriod] objects, one per Lagna sign,
+  /// from sunrise to the next sunrise.
+  ///
+  /// Example:
+  /// ```dart
+  /// final (sunrise, _) = await jyotish.getSunriseSunset(
+  ///   date: today,
+  ///   location: location,
+  /// );
+  /// final lagnas = await jyotish.calculateUdayaLagnas(
+  ///   date: today,
+  ///   location: location,
+  ///   sunrise: sunrise!,
+  /// );
+  /// for (final lagna in lagnas) {
+  ///   print('${lagna.rashiName}: ${lagna.startTime} — ${lagna.endTime}');
+  /// }
+  /// ```
+  Future<List<UdayaLagnaPeriod>> calculateUdayaLagnas({
+    required DateTime date,
+    required GeographicLocation location,
+    required DateTime sunrise,
+    SiderealMode siderealMode = SiderealMode.lahiri,
+  }) async {
+    _ensureInitialized();
+    return _udayaLagnaService!.calculateUdayaLagnas(
+      date: date,
+      location: location,
+      sunrise: sunrise,
+      siderealMode: siderealMode,
+    );
+  }
+
+  // ============================================================
+  // RITUAL ELEMENTS (MUHURTA)
+  // ============================================================
+
+  /// Calculates the ceremonial ritual elements for a day from its Panchanga.
+  ///
+  /// Returns Homahuti (fire-offering suitability), Agnivasa (fire residence),
+  /// Shivavasa (Shiva's abode), and Kumbha Chakra — all derived from the
+  /// Tithi, Nakshatra, and Vara of the given Panchanga.
+  ///
+  /// [panchanga] - A pre-calculated Panchanga for the day
+  ///              (from [calculatePanchanga]).
+  ///
+  /// Returns [RitualElements] with all four ritual indicators.
+  ///
+  /// Example:
+  /// ```dart
+  /// final panchanga = await jyotish.calculatePanchanga(
+  ///   dateTime: now,
+  ///   location: location,
+  /// );
+  /// final rituals = jyotish.calculateRitualElements(panchanga: panchanga);
+  /// print('Homahuti: ${rituals.homahuti.name}');
+  /// print('Agnivasa: ${rituals.agnivasa}');
+  /// print('Shivavasa: ${rituals.shivavasa}');
+  /// print('Kumbha Chakra: ${rituals.kumbhaChakra.name}');
+  /// ```
+  RitualElements calculateRitualElements({required Panchanga panchanga}) {
+    _ensureInitialized();
+    return _ritualService!.calculateRitualElements(panchanga: panchanga);
+  }
+
+  // ============================================================
+  // EXTENDED DAY PANCHANG & CALENDAR EPOCHS
+  // ============================================================
+
+  /// Gets the end time of the current Karana.
+  Future<DateTime> getKaranaEndTime({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getKaranaEndTime(
+      dateTime: dateTime,
+      location: location,
+    );
+  }
+
+  /// Gets the exact junction of a specific Karana (1-60).
+  Future<DateTime> getKaranaJunction({
+    required int targetKaranaNumber,
+    required DateTime startFrom,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getKaranaJunction(
+      targetKaranaNumber: targetKaranaNumber,
+      startFrom: startFrom,
+      location: location,
+    );
+  }
+
+  /// Calculates Dinamana, Ratrimana, and Madhyahna for a Panchang day.
+  Future<DayNightMetrics> calculateDayNightMetrics({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.calculateDayNightMetrics(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Calculates Vijaya Muhurta (11th of 15 daytime Muhurtas).
+  Future<PanchangaTimePeriod> calculateVijayaMuhurta({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.calculateVijayaMuhurta(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Calculates Godhuli Muhurta (24-minute window centered on sunset).
+  Future<PanchangaTimePeriod> calculateGodhuliMuhurta({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.calculateGodhuliMuhurta(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Calculates Pratah Sandhya (pre-sunrise twilight period).
+  Future<PanchangaTimePeriod> calculatePratahSandhya({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.calculatePratahSandhya(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Calculates Sayahna Sandhya (post-sunset twilight period).
+  Future<PanchangaTimePeriod> calculateSayahnaSandhya({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.calculateSayahnaSandhya(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Calculates Nishita Muhurta (8th of 15 nighttime Muhurtas).
+  Future<PanchangaTimePeriod> calculateNishitaMuhurta({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.calculateNishitaMuhurta(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Lists all Tithi transitions from sunrise to next sunrise.
+  Future<List<PanchangaTransition<TithiInfo>>> getDailyTithiTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailyTithiTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Lists all Karana transitions from sunrise to next sunrise.
+  Future<List<PanchangaTransition<KaranaInfo>>> getDailyKaranaTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailyKaranaTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Lists all Moon Nakshatra transitions from sunrise to next sunrise.
+  Future<List<PanchangaTransition<NakshatraInfo>>>
+  getDailyNakshatraTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailyNakshatraTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Lists all Moon Nakshatra Pada transitions from sunrise to next sunrise.
+  Future<List<PanchangaTransition<NakshatraInfo>>>
+  getDailyNakshatraPadaTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailyNakshatraPadaTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Lists all Yoga transitions from sunrise to next sunrise.
+  Future<List<PanchangaTransition<YogaInfo>>> getDailyYogaTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailyYogaTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Lists all Surya Nakshatra transitions from sunrise to next sunrise.
+  Future<List<PanchangaTransition<NakshatraInfo>>>
+  getDailySuryaNakshatraTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailySuryaNakshatraTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Gets the Drik Ritu (tropical solar season).
+  Future<Ritu> getDrikRitu({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _masaService!.getDrikRitu(dateTime: dateTime, location: location);
+  }
+
+  /// Gets the Vedic Ayana (sidereal solar half-year).
+  Future<Ayana> getVedicAyana({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _masaService!.getVedicAyana(dateTime: dateTime, location: location);
+  }
+
+  /// Gets astronomical epochs and parallel calendar dates (Kaliyuga, Kali Ahargana,
+  /// JD, MJD, Rata Die, Julian Date, National Civil & Nirayana Dates).
+  Future<CalendarEpochs> getCalendarEpochs({
+    required DateTime dateTime,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _masaService!.getCalendarEpochs(
+      dateTime: dateTime,
+      location: location,
+    );
+  }
+
+  /// Gets the 10-lord Mantri Mandala (Dashadhikari) for the Samvat year.
+  Future<MantriMandala> getMantriMandala({
+    required int gregorianYear,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _masaService!.getMantriMandala(
+      gregorianYear: gregorianYear,
+      location: location,
+    );
+  }
+
+  /// Calculates the Rashi and exact Nakshatra Padas experiencing Ashtama Chandra.
+  AshtamaChandraInfo calculateAshtamaChandra({
+    required NakshatraInfo currentMoonNakshatra,
+  }) {
+    _ensureInitialized();
+    return _panchangStrengthService!.calculateAshtamaChandra(
+      currentMoonNakshatra: currentMoonNakshatra,
+    );
+  }
+
+  /// Calculates 28-fold Anandadi Yoga.
+  AnandadiYogaInfo getAnandadiYoga({
+    required int weekday,
+    required int nakshatra28Index,
+  }) {
+    _ensureInitialized();
+    return _ritualService!.getAnandadiYoga(
+      weekday: weekday,
+      nakshatra28Index: nakshatra28Index,
+    );
+  }
+
+  /// Calculates Tamil Yoga (Amrita / Siddha / Marana).
+  TamilYogaType getTamilYoga({
+    required int weekday,
+    required int nakshatraNumber,
+  }) {
+    _ensureInitialized();
+    return _ritualService!.getTamilYoga(
+      weekday: weekday,
+      nakshatraNumber: nakshatraNumber,
+    );
+  }
+
+  /// Calculates Jeevanama (vitality index) relative to Surya Nakshatra.
+  JeevanamaLevel getJeevanama({
+    required int sunNakshatraNumber,
+    required int moonNakshatraNumber,
+  }) {
+    _ensureInitialized();
+    return _ritualService!.getJeevanama(
+      sunNakshatraNumber: sunNakshatraNumber,
+      moonNakshatraNumber: moonNakshatraNumber,
+    );
+  }
+
+  /// Calculates Netrama (vision index) relative to Surya Nakshatra.
+  NetramaLevel getNetrama({
+    required int sunNakshatraNumber,
+    required int moonNakshatraNumber,
+  }) {
+    _ensureInitialized();
+    return _ritualService!.getNetrama(
+      sunNakshatraNumber: sunNakshatraNumber,
+      moonNakshatraNumber: moonNakshatraNumber,
+    );
+  }
+
+  /// Calculates Bhadravasa (realm of Bhadra during Vishti Karana).
+  BhadravasaLocation getBhadravasa({
+    required int moonRashiIndex,
+    bool isVishtiKarana = true,
+  }) {
+    _ensureInitialized();
+    return _ritualService!.getBhadravasa(
+      moonRashiIndex: moonRashiIndex,
+      isVishtiKarana: isVishtiKarana,
+    );
+  }
+
+  /// Calculates Nakshatra Shool direction for travel.
+  NakshatraShoolInfo getNakshatraShool({required int nakshatraNumber}) {
+    _ensureInitialized();
+    return _ritualService!.getNakshatraShool(nakshatraNumber: nakshatraNumber);
+  }
+
+  /// Calculates Aadal and Vidaal Yoga windows.
+  List<AadalVidaalYogaPeriod> calculateAadalVidaalYogas({
+    required List<(int nakshatra28Index, DateTime start, DateTime end)>
+    sunNakshatra28Periods,
+    required List<(int nakshatra28Index, DateTime start, DateTime end)>
+    moonNakshatra28Periods,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateAadalVidaalYogas(
+      sunNakshatra28Periods: sunNakshatra28Periods,
+      moonNakshatra28Periods: moonNakshatra28Periods,
+    );
+  }
+
+  /// Evaluates Baana (Pancha-baana).
+  BaanaInfo calculateBaana({
+    required int tithiNumber,
+    required int weekday,
+    required int nakshatraNumber,
+    required int lagnaRashiIndex,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateBaana(
+      tithiNumber: tithiNumber,
+      weekday: weekday,
+      nakshatraNumber: nakshatraNumber,
+      lagnaRashiIndex: lagnaRashiIndex,
+    );
+  }
+
+  /// Evaluates the 5-day monthly Panchaka period.
+  MonthlyPanchakaInfo calculateMonthlyPanchaka({
+    required double moonLongitude,
+    required int weekday,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateMonthlyPanchaka(
+      moonLongitude: moonLongitude,
+      weekday: weekday,
+    );
+  }
+
+  /// Checks whether the Moon is in Vinchhudo (Vrishchika Rashi).
+  bool isVinchhudo({required double moonLongitude}) {
+    _ensureInitialized();
+    return _muhurtaService!.isVinchhudo(moonLongitude: moonLongitude);
+  }
+
+  /// Checks whether a Nakshatra (1-27) is a Ganda Moola Nakshatra.
+  bool isGandaMoolaNakshatra({required int nakshatraNumber}) {
+    _ensureInitialized();
+    return _muhurtaService!.isGandaMoolaNakshatra(
+      nakshatraNumber: nakshatraNumber,
+    );
+  }
+
+  /// Gets Disha Shool (unfavorable travel direction) for a date.
+  DishashoolInfo getDishashool({required DateTime date}) {
+    _ensureInitialized();
+    return _muhurtaService!.getDishashool(date: date);
+  }
+
+  /// Gets Rahu Vasa (residence of Rahu) for a Nakshatra.
+  RahuVasaInfo getRahuVasa({required NakshatraInfo nakshatra}) {
+    _ensureInitialized();
+    return _muhurtaService!.getRahuVasa(nakshatra: nakshatra);
+  }
+
+  /// Gets Chandra Vasa (residence of Moon) from Moon longitude.
+  ChandraVasaInfo getChandraVasa({required double moonLongitude}) {
+    _ensureInitialized();
+    return _muhurtaService!.getChandraVasa(moonLongitude: moonLongitude);
+  }
+
+  /// Evaluates Panchaka Rahita suitability for a Muhurta.
+  PanchakaResult calculatePanchakaRahita({
+    required int tithiNumber,
+    required int weekday,
+    required int nakshatraNumber,
+    required int lagnaRashiIndex,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculatePanchakaRahita(
+      tithiNumber: tithiNumber,
+      weekday: weekday,
+      nakshatraNumber: nakshatraNumber,
+      lagnaRashiIndex: lagnaRashiIndex,
+    );
+  }
+
+  /// Calculates Varjyam (Thyajya) inauspicious window within a Nakshatra transit.
+  TimePeriod? calculateVarjyam({
+    required NakshatraInfo nakshatra,
+    required DateTime nakshatraStart,
+    required DateTime nakshatraEnd,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateVarjyam(
+      nakshatra: nakshatra,
+      nakshatraStart: nakshatraStart,
+      nakshatraEnd: nakshatraEnd,
+    );
+  }
+
+  /// Calculates Amrit Kalam (auspicious 4-Ghati window) within a Nakshatra transit.
+  TimePeriod? calculateAmritKalam({
+    required NakshatraInfo nakshatra,
+    required DateTime nakshatraStart,
+    required DateTime nakshatraEnd,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateAmritKalam(
+      nakshatra: nakshatra,
+      nakshatraStart: nakshatraStart,
+      nakshatraEnd: nakshatraEnd,
+    );
+  }
+
+  /// Calculates Durmuhurtam (inauspicious 1/15th-daytime Muhurta windows).
+  List<TimePeriod> calculateDurmuhurtam({
+    required DateTime date,
+    required DateTime sunrise,
+    required DateTime sunset,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateDurmuhurtam(
+      date: date,
+      sunrise: sunrise,
+      sunset: sunset,
+    );
+  }
+
+  /// Calculates special Muhurta Yogas (Sarvartha Siddhi, Amrit Siddhi, Guru/Ravi Pushya,
+  /// Dwi/Tri Pushkar, Ravi Yoga, Jwalamukhi Yoga).
+  List<SpecialYoga> calculateSpecialYogas({
+    required DateTime date,
+    required DateTime sunrise,
+    required List<(int tithiNumber, DateTime start, DateTime end)> tithiPeriods,
+    required List<(int nakshatraNumber, DateTime start, DateTime end)>
+    nakshatraPeriods,
+    List<(int nakshatraNumber, DateTime start, DateTime end)>?
+    sunNakshatraPeriods,
+    List<(int lagnaRashiIndex, DateTime start, DateTime end)>? lagnaPeriods,
+  }) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateSpecialYogas(
+      date: date,
+      sunrise: sunrise,
+      tithiPeriods: tithiPeriods,
+      nakshatraPeriods: nakshatraPeriods,
+      sunNakshatraPeriods: sunNakshatraPeriods,
+      lagnaPeriods: lagnaPeriods,
+    );
+  }
+
+  /// Classifies Tithi occurrence across consecutive sunrises (Normal, Adhika, or Kshaya).
+  Future<TithiOccurrenceType> getTithiOccurrenceType({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getTithiOccurrenceType(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Gets the Barhaspatya Samvatsara transition timestamp for [gregorianYear].
+  SamvatsaraTransition getSamvatsaraTransition({required int gregorianYear}) {
+    _ensureInitialized();
+    return _masaService!.getSamvatsaraTransition(gregorianYear: gregorianYear);
+  }
+
+  /// Gets the presiding Homahuti planetary deity (Agni Chakra).
+  Planet getHomahutiDeity({
+    required int weekday,
+    required int nakshatraNumber,
+  }) {
+    _ensureInitialized();
+    return _ritualService!.getHomahutiDeity(
+      weekday: weekday,
+      nakshatraNumber: nakshatraNumber,
+    );
+  }
+
+  /// Calculates Surya Baana from the Sun's sidereal longitude (0-360°).
+  BaanaInfo calculateSuryaBaana({required double sunLongitude}) {
+    _ensureInitialized();
+    return _muhurtaService!.calculateSuryaBaana(sunLongitude: sunLongitude);
+  }
+
+  /// Lists all 1-based birth Nakshatra numbers (1-27) with auspicious Tarabalam.
+  List<int> getGoodTarabalamNakshatras({
+    required NakshatraInfo currentMoonNakshatra,
+  }) {
+    _ensureInitialized();
+    return _panchangStrengthService!.getGoodTarabalamNakshatras(
+      currentMoonNakshatra: currentMoonNakshatra,
+    );
+  }
+
+  /// Lists all Surya Nakshatra Pada transitions during the Panchang day.
+  Future<List<PanchangaTransition<NakshatraInfo>>>
+  getDailySuryaPadaTransitions({
+    required DateTime date,
+    required GeographicLocation location,
+  }) {
+    _ensureInitialized();
+    return _panchangaService!.getDailySuryaPadaTransitions(
+      date: date,
+      location: location,
+    );
+  }
+
+  /// Builds the full sunrise-to-next-sunrise Panchaka Rahita Muhurta schedule
+  /// by intersecting daily Tithi, Nakshatra, and Udaya Lagna transitions.
+  Future<List<PanchakaRahitaPeriod>> getDailyPanchakaRahitaSchedule({
+    required DateTime date,
+    required GeographicLocation location,
+    SiderealMode siderealMode = SiderealMode.lahiri,
+  }) async {
+    _ensureInitialized();
+    final metrics = await calculateDayNightMetrics(
+      date: date,
+      location: location,
+    );
+    final tithis = await getDailyTithiTransitions(
+      date: date,
+      location: location,
+    );
+    final naks = await getDailyNakshatraTransitions(
+      date: date,
+      location: location,
+    );
+    final lagnas = await calculateUdayaLagnas(
+      date: date,
+      location: location,
+      sunrise: metrics.sunrise,
+      siderealMode: siderealMode,
+    );
+
+    final boundaries =
+        <DateTime>{
+              metrics.sunrise,
+              metrics.nextSunrise,
+              for (final t in tithis) ...[t.start, t.end],
+              for (final n in naks) ...[n.start, n.end],
+              for (final l in lagnas) ...[l.startTime, l.endTime],
+            }
+            .where(
+              (dt) =>
+                  !dt.isBefore(metrics.sunrise) &&
+                  !dt.isAfter(metrics.nextSunrise),
+            )
+            .toList()
+          ..sort();
+
+    final vara = await getVara(dateTime: metrics.sunrise, location: location);
+    final weekday1Based = vara.weekday + 1;
+
+    final schedule = <PanchakaRahitaPeriod>[];
+    for (int i = 0; i < boundaries.length - 1; i++) {
+      final start = boundaries[i];
+      final end = boundaries[i + 1];
+      if (!start.isBefore(end)) continue;
+      final mid = start.add(
+        Duration(milliseconds: end.difference(start).inMilliseconds ~/ 2),
+      );
+
+      final tithi = tithis.firstWhere(
+        (t) => !mid.isBefore(t.start) && mid.isBefore(t.end),
+        orElse: () => tithis.last,
+      );
+      final nak = naks.firstWhere(
+        (n) => !mid.isBefore(n.start) && mid.isBefore(n.end),
+        orElse: () => naks.last,
+      );
+      final lagna = lagnas.firstWhere(
+        (l) => !mid.isBefore(l.startTime) && mid.isBefore(l.endTime),
+        orElse: () => lagnas.last,
+      );
+
+      final res = calculatePanchakaRahita(
+        tithiNumber: tithi.value.number,
+        weekday: weekday1Based,
+        nakshatraNumber: nak.value.number,
+        lagnaRashiIndex: lagna.rashiIndex,
+      );
+
+      schedule.add(
+        PanchakaRahitaPeriod(
+          type: res.type,
+          startTime: start,
+          endTime: end,
+          lagnaRashiIndex: lagna.rashiIndex,
+          tithiNumber: tithi.value.number,
+          nakshatraNumber: nak.value.number,
+        ),
+      );
+    }
+    return schedule;
+  }
+
+  /// Calculates the Avakahada Chakra and natal astronomical metadata.
+  AvakahadaChakra calculateAvakahadaChakra({
+    required VedicChart chart,
+    required DateTime dateTime,
+    required GeographicLocation location,
+    required DateTime sunrise,
+    double? ayanamsa,
+    double? standardTimezoneOffsetHours,
+  }) {
+    _ensureInitialized();
+    return const AvakahadaService().calculateAvakahada(
+      chart: chart,
+      dateTime: dateTime,
+      location: location,
+      sunrise: sunrise,
+      ayanamsa: ayanamsa,
+      standardTimezoneOffsetHours: standardTimezoneOffsetHours,
+    );
+  }
+
+  /// Determines the Jaimini Ishta Devata from D-1 and D-9 (Navamsa) charts.
+  IshtaDevataResult getIshtaDevata({
+    required VedicChart rashiChart,
+    required VedicChart navamsaChart,
+  }) {
+    _ensureInitialized();
+    return _jaiminiService!.getIshtaDevata(
+      rashiChart: rashiChart,
+      navamsaChart: navamsaChart,
+    );
+  }
+
+  /// Generates a 100-year chronological Sade Sati & Dhaiya (Chhoti Panoti) table.
+  Future<List<LifetimeSaturnTransitEntry>> getLifetimeSadeSatiReport({
+    required VedicChart natalChart,
+    required GeographicLocation location,
+    int years = 100,
+    DateTime? startFrom,
+  }) {
+    _ensureInitialized();
+    return _specialTransitService!.getLifetimeSadeSatiReport(
+      natalChart: natalChart,
+      location: location,
+      years: years,
+      startFrom: startFrom,
+    );
+  }
+
+  /// Calculates Western planet-to-planet aspects (including minor aspects).
+  List<WesternAspectInfo> calculateWesternAspects(
+    VedicChart chart, {
+    bool includeMinorAspects = true,
+    bool includeNodesAndOuter = true,
+  }) {
+    _ensureInitialized();
+    return _aspectService!.calculateWesternAspects(
+      chart,
+      includeMinorAspects: includeMinorAspects,
+      includeNodesAndOuter: includeNodesAndOuter,
+    );
+  }
+
+  /// Calculates Western aspects from planets onto Bhava Madhya / KP Sandhi cusps.
+  List<WesternCuspAspect> calculateCuspAspects({
+    required VedicChart chart,
+    required List<double> cusps,
+    bool includeMinorAspects = true,
+  }) {
+    _ensureInitialized();
+    return _aspectService!.calculateCuspAspects(
+      chart: chart,
+      cusps: cusps,
+      includeMinorAspects: includeMinorAspects,
+    );
+  }
+
+  /// Generates a complete Lal Kitab report (Kundli, Teva, 9 Rinas, 35-year Dasha, Varshaphal).
+  LalKitabReport analyzeLalKitab({
+    required VedicChart chart,
+    required DateTime birthDate,
+    int? targetAge,
+  }) {
+    _ensureInitialized();
+    return const LalKitabService().analyze(
+      chart: chart,
+      birthDate: birthDate,
+      targetAge: targetAge,
+    );
+  }
+
+  /// Calculates the 35-year Lal Kitab Mahadasha & Antardasha schedule.
+  List<LalKitabMahadasha> calculateLalKitabDasha({
+    required DateTime birthDate,
+    int cycles = 3,
+  }) {
+    _ensureInitialized();
+    return const LalKitabService().calculateLalKitabDasha(
+      birthDate: birthDate,
+      cycles: cycles,
+    );
+  }
+
+  /// Computes Lal Kitab Varshaphal house placements for [age] and 12 monthly charts.
+  LalKitabVarshaphalChart calculateLalKitabVarshaphal({
+    required Map<Planet, int> natalHouses,
+    required int age,
+  }) {
+    _ensureInitialized();
+    return const LalKitabService().calculateLalKitabVarshaphal(
+      natalHouses: natalHouses,
+      age: age,
+    );
+  }
+
+  /// Computes Ghaat Chakra and Anukool Bindu (favourable points).
+  GhaatAndAnukoolReport calculateGhaatAndAnukool({required VedicChart chart}) {
+    _ensureInitialized();
+    return const GhaatChakraService().calculate(chart: chart);
+  }
+
+  /// Computes Ank Jyotish (Mulank, Bhagyank, Chaldean Namank, lucky attributes).
+  NumerologyReport calculateNumerology({
+    required String name,
+    required DateTime birthDate,
+  }) {
+    _ensureInitialized();
+    return const NumerologyService().calculate(
+      name: name,
+      birthDate: birthDate,
+    );
+  }
+
+  /// Computes Gemstone, Jadi, Rudraksha, and Yantra recommendations.
+  RemedialReport calculateRemedies({required VedicChart chart}) {
+    _ensureInitialized();
+    return const RemediesService().calculate(chart: chart);
+  }
+
+  /// Evaluates Shubh Ghadi Dasha-scoring windows for Marriage, Career, Business, or House Construction.
+  List<ShubhGhadiWindow> calculateShubhGhadi({
+    required VedicChart chart,
+    required DashaResult vimshottariDasha,
+    required ShubhGhadiCategory category,
+    int minAgeYears = 18,
+    int maxAgeYears = 65,
+  }) {
+    _ensureInitialized();
+    return const ShubhGhadiService().evaluate(
+      chart: chart,
+      vimshottariDasha: vimshottariDasha,
+      category: category,
+      minAgeYears: minAgeYears,
+      maxAgeYears: maxAgeYears,
+    );
+  }
+
+  /// Calculates a unified [FullKundaliReport] bundling natal chart, key
+  /// divisional charts (defaults to D9 and D10), Bhava Chalit, Panchanga,
+  /// Shadbala, Ashtakavarga, Vimshottari Dasha, Yogas, Doshas, Upagrahas,
+  /// and Special Lagnas.
+  Future<FullKundaliReport> calculateFullKundaliReport({
+    required DateTime dateTime,
+    required GeographicLocation location,
+    String houseSystem = 'W',
+    CalculationFlags? flags,
+    List<DivisionalChartType> vargas = const [
+      DivisionalChartType.d9,
+      DivisionalChartType.d10,
+    ],
+  }) async {
+    _ensureInitialized();
+    final natalChart = await calculateVedicChart(
+      dateTime: dateTime,
+      location: location,
+      houseSystem: houseSystem,
+      flags: flags,
+    );
+    final divisionalCharts = <DivisionalChartType, VedicChart>{
+      for (final varga in vargas)
+        varga: getDivisionalChart(rashiChart: natalChart, type: varga),
+    };
+    final bhavaChalit = getBhavaChalit(natalChart);
+    final panchanga = await calculatePanchanga(
+      dateTime: dateTime,
+      location: location,
+    );
+    final shadbala = await getShadbala(natalChart);
+    final ashtakavarga = calculateAshtakavarga(natalChart);
+    final vimshottariDasha = await getVimshottariDasha(natalChart: natalChart);
+    final yogas = detectNatalYogas(natalChart);
+    final doshas = checkNatalDoshas(natalChart);
+    final upagrahas = await calculateUpagrahas(natalChart);
+    final specialLagnas = calculateSpecialLagnas(natalChart, panchanga.sunrise);
+
+    return FullKundaliReport(
+      natalChart: natalChart,
+      divisionalCharts: divisionalCharts,
+      bhavaChalit: bhavaChalit,
+      panchanga: panchanga,
+      shadbala: shadbala,
+      ashtakavarga: ashtakavarga,
+      vimshottariDasha: vimshottariDasha,
+      yogas: yogas,
+      doshas: doshas,
+      upagrahas: upagrahas,
+      specialLagnas: specialLagnas,
+    );
+  }
+
+  /// Calculates daily [Panchanga] snapshots across [days] starting at [startDate].
+  Future<List<Panchanga>> calculatePanchangaRange({
+    required DateTime startDate,
+    required int days,
+    required GeographicLocation location,
+    int hour = 6,
+    int minute = 0,
+  }) async {
+    _ensureInitialized();
+    return _panchangaService!.getPanchangaRange(
+      startDate: startDate,
+      days: days,
+      location: location,
+      hour: hour,
+      minute: minute,
+    );
+  }
+}
+
+/// A facade for specialized jyotish systems.
+class JyotishSystems {
+  final Jyotish _jyotish;
+  JyotishSystems(this._jyotish);
+
+  ArgalaService get argala => _jyotish.argala;
+  ArudhaPadaService get arudhaPada => _jyotish.arudhaPada;
+  AshtakavargaService get ashtakavarga => _jyotish.ashtakavarga;
+  DashaService get dasha => _jyotish.dasha;
+  JaiminiService get jaimini => _jyotish.jaimini;
+  KPService get kp => _jyotish.kp;
+  PrashnaService get prashna => _jyotish.prashna;
+  ShadbalaService get shadbala => _jyotish.shadbala;
+  TajakaService get tajaka => _jyotish.tajaka;
+  VarshapalService get varshapal => _jyotish.varshapal;
+  MuhurtaScoringService get muhurtaScoring => _jyotish.muhurtaScoring;
+  DoshaService get dosha => _jyotish.dosha;
+  YogaService get yoga => _jyotish.yoga;
+  GrahaYuddhaService get grahaYuddha => _jyotish.grahaYuddha;
+  GocharaVedhaService get gocharaVedha => _jyotish.gocharaVedha;
+  SarvatobhadraService get sarvatobhadra => _jyotish.sarvatobhadra;
+  NadiService get nadi => _jyotish.nadi;
+  SpecialTransitService get specialTransit => _jyotish.specialTransit;
+  BhavaBalaService get bhavaBala => _jyotish.bhavaBala;
+  BhavaChalitService get bhavaChalit => _jyotish.bhavaChalit;
+  HouseStrengthService get houseStrength => _jyotish.houseStrength;
+  GrahaAvasthaService get grahaAvastha => _jyotish.grahaAvastha;
+  StrengthReportService get strengthReport => _jyotish.strengthReport;
+  StrengthAnalysisService get strengthAnalysis => _jyotish.strengthAnalysis;
+  PlanetaryRelationshipService get planetaryRelationship =>
+      _jyotish.planetaryRelationship;
+  PanchangStrengthService get panchangStrength => _jyotish.panchangStrength;
+  CompatibilityService get compatibility => _jyotish.compatibility;
+  CareerAnalysisService get careerAnalysis => _jyotish.careerAnalysis;
+  ProgenyService get progeny => _jyotish.progeny;
+  EventTimingService get eventTiming => _jyotish.eventTiming;
+  SudarshanChakraService get sudarshanChakra => _jyotish.sudarshanChakra;
+  HoraService get hora => _jyotish.hora;
+  ChoghadiyaService get choghadiya => _jyotish.choghadiya;
+  GowriPanchangamService get gowriPanchangam => _jyotish.gowriPanchangam;
+  MasaService get masa => _jyotish.masa;
+  SpecialLagnasService get specialLagnas => _jyotish.specialLagnas;
+  UdayaLagnaService get udayaLagna => _jyotish.udayaLagna;
+  RitualService get ritual => _jyotish.ritual;
+  PanchangaService get panchanga => _jyotish.panchanga;
+  VedicChartService get vedicChart => _jyotish.vedicChart;
+  DivisionalChartService get divisionalChart => _jyotish.divisionalChart;
+  AspectService get aspect => _jyotish.aspect;
+  TransitService get transit => _jyotish.transit;
+  MuhurtaService get muhurta => _jyotish.muhurta;
+  EclipseService get eclipse => _jyotish.eclipse;
+  EphemerisService get ephemeris => _jyotish.ephemeris;
 }

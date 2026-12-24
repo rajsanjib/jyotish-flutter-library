@@ -1,4 +1,7 @@
+import 'package:logging/logging.dart';
+
 import '../exceptions/jyotish_exception.dart';
+
 import 'package:jyotish/src/models/calculation_flags.dart';
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/models/planet.dart';
@@ -6,11 +9,13 @@ import 'package:jyotish/src/astronomy/planet_position.dart';
 import 'package:jyotish/src/strength/relationship.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
+import 'package:jyotish/src/astronomy/upagraha_service.dart';
 
 /// Service for calculating Vedic astrology charts.
 class VedicChartService {
   VedicChartService(this._ephemerisService);
   final EphemerisService _ephemerisService;
+  static final Logger _log = Logger('jyotish.VedicChartService');
 
   /// Calculates a complete Vedic astrology chart.
   ///
@@ -24,14 +29,19 @@ class VedicChartService {
     required GeographicLocation location,
     String houseSystem = 'W', // Whole Sign by default
     bool includeOuterPlanets = false,
+    bool includeUpagrahas = false,
     CalculationFlags? flags,
   }) async {
     try {
+      _log.fine(
+        'Calculating chart for $dateTime at (${location.latitude}, ${location.longitude})',
+      );
       // Use provided flags or default Lahiri ayanamsa (sidereal is now default)
       flags ??= CalculationFlags.traditionalist();
 
       // Automate house system selection for KP (v2.5.0)
       if (flags.isKP) {
+        _log.fine('KP system active: enforcing Placidus house system');
         houseSystem = 'P'; // Placidus is mandatory for KP
       }
 
@@ -44,8 +54,9 @@ class VedicChartService {
       );
 
       // Get list of planets to calculate
-      final planetsToCalculate =
-          includeOuterPlanets ? Planet.majorPlanets : Planet.traditionalPlanets;
+      final planetsToCalculate = includeOuterPlanets
+          ? Planet.majorPlanets
+          : Planet.traditionalPlanets;
 
       // Calculate all planetary positions
       final planetPositions = <Planet, PlanetPosition>{};
@@ -87,10 +98,17 @@ class VedicChartService {
 
         final house = houses.getHouseForLongitude(position.longitude);
         final dignity = _calculateDignity(
-            planet, position.longitude, planetHouseMap, house);
+          planet,
+          position.longitude,
+          planetHouseMap,
+          house,
+        );
         final isCombust = PlanetPosition.calculateCombustion(
-            planet, position.longitude, sunPosition.longitude,
-            longitudeSpeed: position.longitudeSpeed);
+          planet,
+          position.longitude,
+          sunPosition.longitude,
+          longitudeSpeed: position.longitudeSpeed,
+        );
 
         vedicPlanets[planet] = VedicPlanetInfo(
           position: position,
@@ -104,8 +122,12 @@ class VedicChartService {
 
       // Create Vedic info for Rahu
       final rahuHouse = houses.getHouseForLongitude(rahuPosition.longitude);
-      final rahuDignity = _calculateDignity(flags.nodeType.planet,
-          rahuPosition.longitude, planetHouseMap, rahuHouse);
+      final rahuDignity = _calculateDignity(
+        flags.nodeType.planet,
+        rahuPosition.longitude,
+        planetHouseMap,
+        rahuHouse,
+      );
       final rahuInfo = VedicPlanetInfo(
         position: rahuPosition,
         house: rahuHouse,
@@ -113,17 +135,39 @@ class VedicChartService {
         isCombust: false, // Rahu/Ketu are never combust
       );
 
-      return VedicChart(
+      final baseChart = VedicChart(
         dateTime: dateTime,
         location:
             '${location.latitude.toStringAsFixed(4)}N, ${location.longitude.toStringAsFixed(4)}E',
         latitude: location.latitude,
         longitudeCoord: location.longitude,
+        altitude: location.altitude,
         houses: houses,
         planets: vedicPlanets,
         rahu: rahuInfo,
         ketu: ketu,
         calculationFlags: flags,
+        timezone: location.timezone,
+      );
+
+      if (!includeUpagrahas) return baseChart;
+
+      final upagrahas = await UpagrahaService(
+        _ephemerisService,
+      ).calculateUpagrahas(baseChart);
+      return VedicChart(
+        dateTime: baseChart.dateTime,
+        location: baseChart.location,
+        latitude: baseChart.latitude,
+        longitudeCoord: baseChart.longitudeCoord,
+        altitude: baseChart.altitude,
+        houses: baseChart.houses,
+        planets: baseChart.planets,
+        rahu: baseChart.rahu,
+        ketu: baseChart.ketu,
+        calculationFlags: baseChart.calculationFlags,
+        timezone: baseChart.timezone,
+        upagrahas: upagrahas,
       );
     } catch (e, stackTrace) {
       // Re-throw JyotishException subclasses (e.g. PolarRegionException) without wrapping
@@ -181,8 +225,9 @@ class VedicChartService {
     } else {
       // For other systems (Placidus, Equal, etc.), subtracting ayanamsa from
       // the tropical cusps correctly yields the exact sidereal cusps.
-      cusps =
-          tropicalCusps.map((cusp) => (cusp - ayanamsa + 360) % 360).toList();
+      cusps = tropicalCusps
+          .map((cusp) => (cusp - ayanamsa + 360) % 360)
+          .toList();
     }
 
     return HouseSystem(
@@ -261,7 +306,11 @@ class VedicChartService {
     final signLord = _getSignLord(signIndex);
     if (signLord != null) {
       return _calculateFriendshipDignity(
-          planet, signLord, planetHouseMap, planetHouse);
+        planet,
+        signLord,
+        planetHouseMap,
+        planetHouse,
+      );
     }
 
     return PlanetaryDignity.neutralSign;
@@ -275,8 +324,8 @@ class VedicChartService {
     int planetHouse,
   ) {
     // 1. Naisargika (natural / permanent) friendship
-    final natural = RelationshipCalculator.naturalRelationships[planet]
-            ?[signLord] ??
+    final natural =
+        RelationshipCalculator.naturalRelationships[planet]?[signLord] ??
         RelationshipType.neutral;
 
     // 2. Tatkalika (temporal / chart-based) friendship
@@ -286,8 +335,10 @@ class VedicChartService {
         : RelationshipType.neutral;
 
     // 3. Panchadha Maitri (compound)
-    final compound =
-        RelationshipCalculator.calculateCompound(natural, temporary);
+    final compound = RelationshipCalculator.calculateCompound(
+      natural,
+      temporary,
+    );
 
     return switch (compound) {
       RelationshipType.greatFriend => PlanetaryDignity.greatFriend,
@@ -381,7 +432,7 @@ class VedicChartService {
       Planet.mercury: 345.0, // 15 Pisces  (330 + 15)
       Planet.venus: 177.0, // 27 Virgo  (150 + 27)  fixed from 165.0
       Planet.mars: 118.0, // 28 Cancer  (90 + 28)
-      Planet.jupiter: 278.0, // 5 Capricorn (270 + 5)  corrected to 275.0
+      Planet.jupiter: 275.0, // 5 Capricorn (270 + 5)
       Planet.saturn: 20.0, // 20 Aries   (0 + 20)
     };
     return degrees[planet];

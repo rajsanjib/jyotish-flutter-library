@@ -56,6 +56,12 @@ class TransitInfo {
       natalPosition != null &&
       transitPosition.zodiacSignIndex == natalPosition!.zodiacSignIndex;
 
+  /// Legacy alias for transitPosition.longitude
+  double get transitLongitude => transitPosition.longitude;
+
+  /// Simple alias for longitude
+  double get longitude => transitPosition.longitude;
+
   /// Gets description of transit
   String get description {
     final retro = isRetrograde ? ' (R)' : '';
@@ -67,14 +73,14 @@ class TransitInfo {
 
   /// Converts to JSON map
   Map<String, dynamic> toJson() => {
-        'planet': planet.displayName,
-        'transitLongitude': transitPosition.longitude,
-        'transitSign': transitSign,
-        'transitHouse': transitHouse,
-        'isRetrograde': isRetrograde,
-        'natalLongitude': natalPosition?.longitude,
-        'aspectsToNatal': aspectsToNatal.map((a) => a.toJson()).toList(),
-      };
+    'planet': planet.displayName,
+    'transitLongitude': transitPosition.longitude,
+    'transitSign': transitSign,
+    'transitHouse': transitHouse,
+    'isRetrograde': isRetrograde,
+    'natalLongitude': natalPosition?.longitude,
+    'aspectsToNatal': aspectsToNatal.map((a) => a.toJson()).toList(),
+  };
 }
 
 /// A significant transit event.
@@ -99,6 +105,9 @@ class TransitEvent {
   /// The transiting planet
   final Planet transitPlanet;
 
+  /// Legacy alias for transitPlanet
+  Planet get planet => transitPlanet;
+
   /// The natal planet being aspected (null if aspecting a point like Ascendant)
   final Planet? natalPlanet;
 
@@ -108,8 +117,14 @@ class TransitEvent {
   /// Type of aspect formed
   final AspectType aspectType;
 
+  /// Legacy alias for aspectType
+  String get transitType => aspectType.english;
+
   /// Date when aspect becomes exact
   final DateTime exactDate;
+
+  /// Legacy alias for exactDate
+  DateTime get eventDate => exactDate;
 
   /// Date when aspect enters orb (begins to be effective)
   final DateTime startDate;
@@ -143,17 +158,17 @@ class TransitEvent {
 
   /// Converts to JSON map
   Map<String, dynamic> toJson() => {
-        'transitPlanet': transitPlanet.displayName,
-        'natalPlanet': natalPlanet?.displayName,
-        'natalPointName': natalPointName,
-        'aspectType': aspectType.english,
-        'exactDate': exactDate.toIso8601String(),
-        'startDate': startDate.toIso8601String(),
-        'endDate': endDate.toIso8601String(),
-        'isRetrograde': isRetrograde,
-        'description': description,
-        'significance': significance,
-      };
+    'transitPlanet': transitPlanet.displayName,
+    'natalPlanet': natalPlanet?.displayName,
+    'natalPointName': natalPointName,
+    'aspectType': aspectType.english,
+    'exactDate': exactDate.toIso8601String(),
+    'startDate': startDate.toIso8601String(),
+    'endDate': endDate.toIso8601String(),
+    'isRetrograde': isRetrograde,
+    'description': description,
+    'significance': significance,
+  };
 }
 
 /// Configuration for transit calculations

@@ -22,7 +22,13 @@ enum DashaType {
   kalachakra('Kalachakra', 100),
 
   /// Tribhagi Dasha - Fractional Vimshottari (40 year cycle)
-  tribhagi('Tribhagi', 40);
+  tribhagi('Tribhagi', 40),
+
+  /// Shoola Dasha - Jaimini longevity sign dasha (108 year cycle)
+  shoola('Shoola', 108),
+
+  /// Drig Dasha - Jaimini Rashi-aspect based spiritual/longevity dasha (144 year max)
+  drig('Drig', 144);
 
   const DashaType(this.displayName, this.totalYears);
 
@@ -31,6 +37,35 @@ enum DashaType {
 
   /// Total cycle length in years
   final int totalYears;
+
+  @override
+  String toString() => displayName;
+}
+
+/// Standard year-length definitions for Dasha period calculations.
+enum DashaYearType {
+  /// Julian year (365.25 days) — default in the library.
+  julian('Julian (365.25d)', 365.25),
+
+  /// Gregorian solar year (365.2425 days).
+  gregorian('Gregorian (365.2425d)', 365.2425),
+
+  /// Sidereal solar year (365.256363 days).
+  sidereal('Sidereal (365.256363d)', 365.256363),
+
+  /// Savana year (360.0 days — 12 months of 30 days).
+  savana('Savana (360d)', 360.0),
+
+  /// Lunar synodic year (354.36707 days — 12 synodic months).
+  lunar('Lunar (354.36707d)', 354.36707);
+
+  const DashaYearType(this.displayName, this.days);
+
+  /// Display name of the year convention.
+  final String displayName;
+
+  /// Number of days per year.
+  final double days;
 
   @override
   String toString() => displayName;
@@ -151,7 +186,7 @@ class DashaPeriod {
 
   /// Whether this period is currently active
   bool isActiveAt(DateTime date) =>
-      date.isAfter(startDate) && date.isBefore(endDate);
+      !date.isBefore(startDate) && date.isBefore(endDate);
 
   /// Whether this is a mahadasha (major period)
   bool get isMahadasha => level == 0;
@@ -164,7 +199,7 @@ class DashaPeriod {
 
   /// Gets the display name for the lord (uses lordName if available, otherwise lord.displayName)
   String get lordDisplayName =>
-      lordName ?? rashi?.name ?? lord?.displayName ?? 'Unknown';
+      lordName ?? rashi?.label ?? lord?.displayName ?? 'Unknown';
 
   /// Gets the full path name (e.g., "Sun-Moon-Mars")
   String get fullName {
@@ -211,16 +246,88 @@ class DashaPeriod {
 
   /// Converts to JSON map (without circular references)
   Map<String, dynamic> toJson() => {
-        'lord': lord?.displayName,
-        'rashi': rashi?.name,
-        'lordDisplayName': lordDisplayName,
-        'startDate': startDate.toIso8601String(),
-        'endDate': endDate.toIso8601String(),
-        'durationDays': durationDays,
-        'level': level,
-        'levelName': levelName,
-        'subPeriods': subPeriods.map((p) => p.toJson()).toList(),
-      };
+    'lord': lord?.displayName,
+    'rashi': rashi?.label,
+    'lordDisplayName': lordDisplayName,
+    'startDate': startDate.toIso8601String(),
+    'endDate': endDate.toIso8601String(),
+    'durationDays': durationDays,
+    'level': level,
+    'levelName': levelName,
+    'subPeriods': subPeriods.map((p) => p.toJson()).toList(),
+  };
+
+  /// Creates a DashaPeriod instance from a JSON map.
+  factory DashaPeriod.fromJson(Map<String, dynamic> json) {
+    final lordStr = json['lord'] as String?;
+    final planet = lordStr != null
+        ? Planet.values.firstWhere(
+            (p) => p.displayName == lordStr || p.name == lordStr,
+            orElse: () => Planet.sun,
+          )
+        : null;
+
+    final rashiStr = json['rashi'] as String?;
+    final rashi = rashiStr != null
+        ? Rashi.values.firstWhere(
+            // Identifier first (stable wire format), then the legacy label.
+            (r) =>
+                r.name == rashiStr ||
+                r.label == rashiStr ||
+                r.sanskritName == rashiStr,
+            orElse: () => Rashi.aries,
+          )
+        : null;
+
+    final startDate = DateTime.parse(json['startDate'] as String);
+    final endDate = DateTime.parse(json['endDate'] as String);
+    final durationDays =
+        (json['durationDays'] as num?)?.toDouble() ??
+        endDate.difference(startDate).inDays.toDouble();
+
+    final subList = json['subPeriods'] as List?;
+    final subPeriods = subList != null
+        ? subList
+              .map((e) => DashaPeriod.fromJson(e as Map<String, dynamic>))
+              .toList()
+        : <DashaPeriod>[];
+
+    return DashaPeriod(
+      lord: planet,
+      rashi: rashi,
+      lordName: json['lordDisplayName'] as String?,
+      startDate: startDate,
+      endDate: endDate,
+      duration: Duration(milliseconds: (durationDays * 86400000).round()),
+      level: json['level'] as int? ?? 0,
+      subPeriods: subPeriods,
+    );
+  }
+
+  /// Creates a copy of this DashaPeriod with replaced fields.
+  DashaPeriod copyWith({
+    Planet? lord,
+    Rashi? rashi,
+    String? lordName,
+    DateTime? startDate,
+    DateTime? endDate,
+    Duration? duration,
+    int? level,
+    List<DashaPeriod>? subPeriods,
+    DashaPeriod? parent,
+  }) {
+    return DashaPeriod(
+      lord: lord ?? this.lord,
+      rashi: rashi ?? this.rashi,
+      lordName: lordName ?? this.lordName,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      duration: duration ?? this.duration,
+      level: level ?? this.level,
+      subPeriods: subPeriods ?? this.subPeriods,
+      parent: parent ?? this.parent,
+    );
+  }
 }
 
 /// Complete dasha calculation result.
@@ -240,13 +347,13 @@ class DashaResult {
     this.precisionWarning,
   });
 
-  /// Type of dasha system used
+  /// The dasha system type used
   final DashaType type;
 
   /// Birth date and time
   final DateTime birthDateTime;
 
-  /// Moon's longitude at birth (used for Vimshottari)
+  /// Moon's longitude at birth
   final double moonLongitude;
 
   /// Birth nakshatra name
@@ -255,14 +362,73 @@ class DashaResult {
   /// Birth nakshatra pada (1-4)
   final int birthPada;
 
-  /// Balance of first dasha at birth (in days)
+  /// Balance of first dasha remaining at birth in years
   final double balanceOfFirstDasha;
 
-  /// All mahadasha periods from birth
+  /// All major periods (Mahadashas) in sequence
   final List<DashaPeriod> allMahadashas;
 
-  /// Calculation precision warning (if birth time uncertain)
+  /// Warning message if calculation precision could be improved
   final String? precisionWarning;
+
+  /// Converts to JSON map
+  Map<String, dynamic> toJson() => {
+    'type': type.displayName,
+    'birthDateTime': birthDateTime.toIso8601String(),
+    'moonLongitude': moonLongitude,
+    'birthNakshatra': birthNakshatra,
+    'birthPada': birthPada,
+    'balanceOfFirstDasha': balanceOfFirstDasha,
+    'allMahadashas': allMahadashas.map((d) => d.toJson()).toList(),
+    'precisionWarning': precisionWarning,
+  };
+
+  /// Creates a DashaResult instance from a JSON map.
+  factory DashaResult.fromJson(Map<String, dynamic> json) {
+    final typeName = json['type'] as String? ?? 'Vimshottari';
+    final type = DashaType.values.firstWhere(
+      (t) => t.displayName == typeName || t.name == typeName,
+      orElse: () => DashaType.vimshottari,
+    );
+    final mahaList = json['allMahadashas'] as List;
+    final allMahadashas = mahaList
+        .map((e) => DashaPeriod.fromJson(e as Map<String, dynamic>))
+        .toList();
+
+    return DashaResult(
+      type: type,
+      birthDateTime: DateTime.parse(json['birthDateTime'] as String),
+      moonLongitude: (json['moonLongitude'] as num).toDouble(),
+      birthNakshatra: json['birthNakshatra'] as String,
+      birthPada: json['birthPada'] as int,
+      balanceOfFirstDasha: (json['balanceOfFirstDasha'] as num).toDouble(),
+      allMahadashas: allMahadashas,
+      precisionWarning: json['precisionWarning'] as String?,
+    );
+  }
+
+  /// Creates a copy of this DashaResult with replaced fields.
+  DashaResult copyWith({
+    DashaType? type,
+    DateTime? birthDateTime,
+    double? moonLongitude,
+    String? birthNakshatra,
+    int? birthPada,
+    double? balanceOfFirstDasha,
+    List<DashaPeriod>? allMahadashas,
+    String? precisionWarning,
+  }) {
+    return DashaResult(
+      type: type ?? this.type,
+      birthDateTime: birthDateTime ?? this.birthDateTime,
+      moonLongitude: moonLongitude ?? this.moonLongitude,
+      birthNakshatra: birthNakshatra ?? this.birthNakshatra,
+      birthPada: birthPada ?? this.birthPada,
+      balanceOfFirstDasha: balanceOfFirstDasha ?? this.balanceOfFirstDasha,
+      allMahadashas: allMahadashas ?? this.allMahadashas,
+      precisionWarning: precisionWarning ?? this.precisionWarning,
+    );
+  }
 
   /// Gets the current mahadasha at a given date
   DashaPeriod? getMahadashaAt(DateTime date) {
@@ -328,18 +494,6 @@ class DashaResult {
   @override
   String toString() =>
       '${type.displayName} Dasha: ${getCurrentPeriodString(DateTime.now())}';
-
-  /// Converts to JSON map
-  Map<String, dynamic> toJson() => {
-        'type': type.displayName,
-        'birthDateTime': birthDateTime.toIso8601String(),
-        'moonLongitude': moonLongitude,
-        'birthNakshatra': birthNakshatra,
-        'birthPada': birthPada,
-        'balanceOfFirstDasha': balanceOfFirstDasha,
-        'precisionWarning': precisionWarning,
-        'mahadashas': allMahadashas.map((d) => d.toJson()).toList(),
-      };
 }
 
 /// Yogini dasha specific information.
@@ -369,4 +523,32 @@ enum Yogini {
 
   @override
   String toString() => name;
+}
+
+/// Specialized result for Chara Dasha (Jaimini system).
+class CharaDashaResult extends DashaResult {
+  const CharaDashaResult({
+    required super.type,
+    required super.birthDateTime,
+    required super.moonLongitude,
+    required super.birthNakshatra,
+    required super.birthPada,
+    required super.balanceOfFirstDasha,
+    required super.allMahadashas,
+    super.precisionWarning,
+  });
+}
+
+/// Specialized result for Narayana Dasha (Jaimini system).
+class NarayanaDashaResult extends DashaResult {
+  const NarayanaDashaResult({
+    required super.type,
+    required super.birthDateTime,
+    required super.moonLongitude,
+    required super.birthNakshatra,
+    required super.birthPada,
+    required super.balanceOfFirstDasha,
+    required super.allMahadashas,
+    super.precisionWarning,
+  });
 }

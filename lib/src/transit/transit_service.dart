@@ -27,13 +27,18 @@ class TransitService {
     required DateTime transitDateTime,
     required GeographicLocation location,
   }) async {
-    final flags = CalculationFlags.defaultFlags();
+    final flags =
+        natalChart.calculationFlags ?? CalculationFlags.traditionalist();
     final transits = <Planet, TransitInfo>{};
 
     // Calculate transit positions for traditional planets + nodes
+    final rahuPlanet = flags.nodeType == NodeType.trueNode
+        ? Planet.trueNode
+        : Planet.meanNode;
     final planetsToCalculate = [
       ...Planet.traditionalPlanets,
-      Planet.meanNode,
+      rahuPlanet,
+      Planet.ketu,
     ];
 
     for (final planet in planetsToCalculate) {
@@ -45,12 +50,19 @@ class TransitService {
       );
 
       // Get natal position for this planet
-      final natalInfo = natalChart.planets[planet];
-      final natalPosition = natalInfo?.position;
+      PlanetPosition? natalPosition;
+      if (natalChart.planets.containsKey(planet)) {
+        natalPosition = natalChart.planets[planet]?.position;
+      } else if (planet == Planet.meanNode || planet == Planet.trueNode) {
+        natalPosition = natalChart.rahu.position;
+      } else if (planet == Planet.ketu) {
+        natalPosition = natalChart.ketu.position;
+      }
 
       // Determine which house the transit planet is in (natal chart houses)
-      final transitHouse =
-          natalChart.houses.getHouseForLongitude(transitPosition.longitude);
+      final transitHouse = natalChart.houses.getHouseForLongitude(
+        transitPosition.longitude,
+      );
       final transitSignIndex = (transitPosition.longitude / 30).floor() % 12;
 
       // Calculate aspects to natal planets
@@ -59,7 +71,7 @@ class TransitService {
         natalChart,
       );
 
-      transits[planet] = TransitInfo(
+      final info = TransitInfo(
         planet: planet,
         transitPosition: transitPosition,
         natalPosition: natalPosition,
@@ -67,70 +79,98 @@ class TransitService {
         transitSignIndex: transitSignIndex,
         aspectsToNatal: aspectsToNatal,
       );
+      transits[planet] = info;
+      if (planet == Planet.meanNode && !transits.containsKey(Planet.trueNode)) {
+        transits[Planet.trueNode] = info;
+      } else if (planet == Planet.trueNode &&
+          !transits.containsKey(Planet.meanNode)) {
+        transits[Planet.meanNode] = info;
+      }
     }
 
     return transits;
   }
+
+  /// Calculates aspects from a single transit planet position to all natal positions.
+  List<AspectInfo> calculateTransitAspects(
+    PlanetPosition transitPos,
+    VedicChart natalChart,
+  ) => _calculateTransitAspects(transitPos, natalChart);
 
   /// Calculates aspects from a single transit planet to all natal positions.
   List<AspectInfo> _calculateTransitAspects(
     PlanetPosition transitPos,
     VedicChart natalChart,
   ) {
-    final aspects = <AspectInfo>[];
     const config = AspectConfig.vedic;
 
-    for (final entry in natalChart.planets.entries) {
-      final natalPlanet = entry.key;
-      final natalInfo = entry.value;
-      final natalPos = natalInfo.position;
+    final allNatal = <Planet, PlanetPosition>{
+      ...natalChart.planets.map((k, v) => MapEntry(k, v.position)),
+      natalChart.rahu.position.planet: natalChart.rahu.position,
+      natalChart.ketu.position.planet: natalChart.ketu.position,
+    };
 
-      // Calculate angular difference
-      var angularDiff = (natalPos.longitude - transitPos.longitude) % 360;
-      if (angularDiff < 0) angularDiff += 360;
+    return allNatal.entries
+        .map((entry) {
+          final natalPlanet = entry.key;
+          final natalPos = entry.value;
 
-      // Check conjunction
-      if (angularDiff.abs() <= 10 || (360 - angularDiff).abs() <= 10) {
-        final orb = angularDiff <= 180 ? angularDiff : 360 - angularDiff;
-        aspects.add(AspectInfo(
-          aspectingPlanet: transitPos.planet,
-          aspectedPlanet: natalPlanet,
-          type: AspectType.conjunction,
-          exactOrb: orb,
-          isApplying: transitPos.longitudeSpeed > 0,
-          strength: 1.0 - (orb / 10).clamp(0.0, 1.0),
-          aspectingLongitude: transitPos.longitude,
-          aspectedLongitude: natalPos.longitude,
-        ));
-      }
+          // Calculate angular difference
+          var angularDiff = (natalPos.longitude - transitPos.longitude) % 360;
+          if (angularDiff < 0) angularDiff += 360;
 
-      // Check opposition (180)
-      final oppDiff = (angularDiff - 180).abs();
-      if (oppDiff <= 10) {
-        aspects.add(AspectInfo(
-          aspectingPlanet: transitPos.planet,
-          aspectedPlanet: natalPlanet,
-          type: AspectType.opposition,
-          exactOrb: oppDiff,
-          isApplying: transitPos.longitudeSpeed > 0,
-          strength: 1.0 - (oppDiff / 10).clamp(0.0, 1.0),
-          aspectingLongitude: transitPos.longitude,
-          aspectedLongitude: natalPos.longitude,
-        ));
-      }
+          final aspects = <AspectInfo>[];
 
-      // Check special aspects for Mars, Jupiter, Saturn transits
-      if (config.includeSpecialAspects) {
-        aspects.addAll(_checkTransitSpecialAspects(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          angularDiff,
-        ));
-      }
-    }
+          // Check conjunction
+          if (angularDiff.abs() <= 10 || (360 - angularDiff).abs() <= 10) {
+            final orb = angularDiff <= 180 ? angularDiff : 360 - angularDiff;
+            aspects.add(
+              AspectInfo(
+                aspectingPlanet: transitPos.planet,
+                aspectedPlanet: natalPlanet,
+                type: AspectType.conjunction,
+                exactOrb: orb,
+                isApplying: transitPos.longitudeSpeed > 0,
+                strength: 1.0 - (orb / 10).clamp(0.0, 1.0),
+                aspectingLongitude: transitPos.longitude,
+                aspectedLongitude: natalPos.longitude,
+              ),
+            );
+          }
 
-    return aspects;
+          // Check opposition (180)
+          final oppDiff = (angularDiff - 180).abs();
+          if (oppDiff <= 10) {
+            aspects.add(
+              AspectInfo(
+                aspectingPlanet: transitPos.planet,
+                aspectedPlanet: natalPlanet,
+                type: AspectType.opposition,
+                exactOrb: oppDiff,
+                isApplying: transitPos.longitudeSpeed > 0,
+                strength: 1.0 - (oppDiff / 10).clamp(0.0, 1.0),
+                aspectingLongitude: transitPos.longitude,
+                aspectedLongitude: natalPos.longitude,
+              ),
+            );
+          }
+
+          // Check special aspects for Mars, Jupiter, Saturn transits
+          if (config.includeSpecialAspects) {
+            aspects.addAll(
+              _checkTransitSpecialAspects(
+                transitPos,
+                natalPlanet,
+                natalPos,
+                angularDiff,
+              ),
+            );
+          }
+
+          return aspects;
+        })
+        .expand((element) => element)
+        .toList();
   }
 
   /// Check special aspects for transit planets.
@@ -143,69 +183,81 @@ class TransitService {
     final aspects = <AspectInfo>[];
     const orb = 10.0;
 
-    // Mars special aspects
+    // Mars special aspects (4th at 90°, 8th at 210° forward)
     if (transitPos.planet == Planet.mars) {
       if ((angularDiff - 90).abs() <= orb) {
-        aspects.add(_createTransitAspect(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          AspectType.marsSpecial4th,
-          angularDiff - 90,
-        ));
+        aspects.add(
+          _createTransitAspect(
+            transitPos,
+            natalPlanet,
+            natalPos,
+            AspectType.marsSpecial4th,
+            angularDiff - 90,
+          ),
+        );
       }
       if ((angularDiff - 210).abs() <= orb) {
-        aspects.add(_createTransitAspect(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          AspectType.marsSpecial8th,
-          angularDiff - 210,
-        ));
+        aspects.add(
+          _createTransitAspect(
+            transitPos,
+            natalPlanet,
+            natalPos,
+            AspectType.marsSpecial8th,
+            angularDiff - 210,
+          ),
+        );
       }
     }
 
     // Jupiter special aspects
     if (transitPos.planet == Planet.jupiter) {
       if ((angularDiff - 120).abs() <= orb) {
-        aspects.add(_createTransitAspect(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          AspectType.jupiterSpecial5th,
-          angularDiff - 120,
-        ));
+        aspects.add(
+          _createTransitAspect(
+            transitPos,
+            natalPlanet,
+            natalPos,
+            AspectType.jupiterSpecial5th,
+            angularDiff - 120,
+          ),
+        );
       }
       if ((angularDiff - 240).abs() <= orb) {
-        aspects.add(_createTransitAspect(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          AspectType.jupiterSpecial9th,
-          angularDiff - 240,
-        ));
+        aspects.add(
+          _createTransitAspect(
+            transitPos,
+            natalPlanet,
+            natalPos,
+            AspectType.jupiterSpecial9th,
+            angularDiff - 240,
+          ),
+        );
       }
     }
 
     // Saturn special aspects
     if (transitPos.planet == Planet.saturn) {
       if ((angularDiff - 60).abs() <= orb) {
-        aspects.add(_createTransitAspect(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          AspectType.saturnSpecial3rd,
-          angularDiff - 60,
-        ));
+        aspects.add(
+          _createTransitAspect(
+            transitPos,
+            natalPlanet,
+            natalPos,
+            AspectType.saturnSpecial3rd,
+            angularDiff - 60,
+          ),
+        );
       }
       if ((angularDiff - 270).abs() <= orb) {
-        aspects.add(_createTransitAspect(
-          transitPos,
-          natalPlanet,
-          natalPos,
-          AspectType.saturnSpecial10th,
-          angularDiff - 270,
-        ));
+        aspects.add(
+          _createTransitAspect(
+            transitPos,
+            natalPlanet,
+            natalPos,
+            AspectType.saturnSpecial10th,
+            angularDiff - 270,
+          ),
+        );
       }
     }
 
@@ -223,7 +275,7 @@ class TransitService {
       aspectingPlanet: transitPos.planet,
       aspectedPlanet: natalPlanet,
       type: type,
-      exactOrb: orb,
+      exactOrb: orb.abs(),
       isApplying: transitPos.longitudeSpeed > 0,
       strength: 1.0 - (orb.abs() / type.defaultOrb).clamp(0.0, 1.0),
       aspectingLongitude: transitPos.longitude,
@@ -244,14 +296,15 @@ class TransitService {
     required GeographicLocation location,
   }) async {
     final events = <TransitEvent>[];
-    final planets = config.planets ??
-        [
-          ...Planet.traditionalPlanets,
-          Planet.meanNode,
-        ];
+    final rahuPlanet =
+        (natalChart.calculationFlags?.nodeType == NodeType.trueNode)
+        ? Planet.trueNode
+        : Planet.meanNode;
+    final planets =
+        config.planets ??
+        [...Planet.traditionalPlanets, rahuPlanet, Planet.ketu];
 
     var currentDate = config.startDate;
-
     while (currentDate.isBefore(config.endDate)) {
       final transits = await calculateTransits(
         natalChart: natalChart,
@@ -267,17 +320,45 @@ class TransitService {
         for (final aspect in transit.aspectsToNatal) {
           // Check if aspect is becoming exact (transitioning from applying)
           if (aspect.isExact) {
+            // The window during which the aspect holds must be COMPUTED, not
+            // guessed. An aspect is within orb while the separation sits
+            // inside `exactOrb` degrees of exact, and the separation changes
+            // at the two bodies' relative angular speed, so the time spent
+            // inside the orb is `exactOrb / relativeSpeed` days either side.
+            //
+            // The previous value, `±3 × intervalDays`, was fabricated from the
+            // sampling interval and bore no relation to the actual aspect: a
+            // tight orb between two slow planets yields a window of months,
+            // while a wide orb between fast planets yields hours — and the
+            // fabricated window was identical for both.
+            final relativeSpeed =
+                (transit.transitPosition.longitudeSpeed -
+                        (natalChart
+                                .getPlanet(aspect.aspectedPlanet)
+                                ?.position
+                                .longitudeSpeed ??
+                            0.0))
+                    .abs();
+            final halfSpanDays = relativeSpeed > 1e-9
+                ? aspect.exactOrb.abs() / relativeSpeed
+                : config.intervalDays.toDouble();
+            final halfSpan = Duration(
+              microseconds: (halfSpanDays * Duration.microsecondsPerDay)
+                  .round(),
+            );
+
             final event = TransitEvent(
               transitPlanet: planet,
               natalPlanet: aspect.aspectedPlanet,
               aspectType: aspect.type,
               exactDate: currentDate,
-              startDate:
-                  currentDate.subtract(Duration(days: config.intervalDays * 3)),
-              endDate: currentDate.add(Duration(days: config.intervalDays * 3)),
+              startDate: currentDate.subtract(halfSpan),
+              endDate: currentDate.add(halfSpan),
               isRetrograde: transit.isRetrograde,
-              description:
-                  _generateTransitDescription(aspect, transit.isRetrograde),
+              description: _generateTransitDescription(
+                aspect,
+                transit.isRetrograde,
+              ),
               significance: _calculateSignificance(aspect),
             );
             events.add(event);
@@ -294,18 +375,23 @@ class TransitService {
   }
 
   List<TransitEvent> _deduplicateEvents(List<TransitEvent> events) {
-    final unique = <TransitEvent>[];
-    for (final event in events) {
-      final isDuplicate = unique.any((e) =>
-          e.transitPlanet == event.transitPlanet &&
-          e.natalPlanet == event.natalPlanet &&
-          e.aspectType == event.aspectType &&
-          e.exactDate.difference(event.exactDate).inDays.abs() < 7);
-      if (!isDuplicate) {
-        unique.add(event);
-      }
-    }
-    return unique;
+    // Two events are the same only when every identifying field matches:
+    // transiting planet, the natal body or point aspected, the aspect, and the
+    // exact instant. Bucketing the date into 7-day windows (as this did) made
+    // two genuinely different exact aspects of the same pair and type collapse
+    // whenever they fell in the same week — so a Tuesday exact opposition and
+    // a Thursday exact trine to the same natal planet could not both be
+    // reported. Bucketing cannot distinguish them at all, because the key is
+    // the same for any instant inside the week.
+    final seen = <String>{};
+    return events.where((e) {
+      final key =
+          '${e.transitPlanet}-'
+          '${e.natalPlanet?.name ?? e.natalPointName}-'
+          '${e.aspectType.name}-'
+          '${e.exactDate.millisecondsSinceEpoch}';
+      return seen.add(key);
+    }).toList();
   }
 
   String _generateTransitDescription(AspectInfo aspect, bool isRetrograde) {

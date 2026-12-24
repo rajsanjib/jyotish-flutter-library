@@ -1,30 +1,31 @@
 import 'package:jyotish/src/models/planet.dart';
 import 'package:jyotish/src/models/rashi.dart';
 import 'package:jyotish/src/models/vedic_chart.dart';
+import 'package:jyotish/src/models/compatibility_report.dart';
 import 'package:jyotish/src/analysis/compatibility.dart';
+import 'package:jyotish/src/strength/relationship.dart';
 
 class CompatibilityService {
   CompatibilityService();
 
   CompatibilityResult calculateCompatibility(
-      VedicChart boyChart, VedicChart girlChart) {
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
     final gunaScores = calculateGunaMilan(boyChart, girlChart);
     final doshaCheck = checkDoshas(boyChart, girlChart);
     final dashaCompatibility = calculateDashaCompatibility(boyChart, girlChart);
 
-    var totalScore = gunaScores.total;
+    final totalScore = gunaScores.total;
     final analysis = <String>[];
 
     if (doshaCheck.hasNadiDosha) {
-      totalScore -= 8;
       analysis.add('Nadi Dosha reduces compatibility');
     }
     if (doshaCheck.hasBhakootDosha) {
-      totalScore -= 7;
       analysis.add('Bhakoot Dosha present');
     }
     if (doshaCheck.hasManglikDosha) {
-      totalScore -= doshaCheck.manglikSeverity == 'High' ? 5 : 3;
       analysis.add('Manglik Dosha needs consideration');
     }
 
@@ -44,28 +45,86 @@ class CompatibilityService {
     );
   }
 
-  GunaScores calculateGunaMilan(VedicChart boyChart, VedicChart girlChart) {
-    final boyMoonInfo = boyChart.getPlanet(Planet.moon);
-    final girlMoonInfo = girlChart.getPlanet(Planet.moon);
+  CompatibilityReport calculateCompatibilityReport(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    final result = calculateCompatibility(boyChart, girlChart);
+    final boyManglikResult = checkManglikDosha(boyChart);
+    final girlManglikResult = checkManglikDosha(girlChart);
 
-    final boyNakshatra = boyMoonInfo?.nakshatra ?? 'Ashwini';
-    final girlNakshatra = girlMoonInfo?.nakshatra ?? 'Ashwini';
-    final boyPada = boyMoonInfo?.pada ?? 1;
-    final girlPada = girlMoonInfo?.pada ?? 1;
+    final compatibilityPercentage = (result.totalScore / 36.0) * 100.0;
+
+    final boyCancellations = List<String>.from(
+      boyManglikResult.severity == 'Cancelled'
+          ? boyManglikResult.remedies
+          : <String>[],
+    );
+    final girlCancellations = List<String>.from(
+      girlManglikResult.severity == 'Cancelled'
+          ? girlManglikResult.remedies
+          : <String>[],
+    );
+
+    if (boyManglikResult.isManglik && girlManglikResult.isManglik) {
+      boyCancellations.add('Mutual cancellation: both partners are Manglik');
+      girlCancellations.add('Mutual cancellation: both partners are Manglik');
+    }
+
+    return CompatibilityReport(
+      totalScore: result.totalScore,
+      gunaScores: result.gunaScores,
+      compatibilityPercentage: compatibilityPercentage.clamp(0.0, 100.0),
+      hasNadiDosha: result.doshaCheck.hasNadiDosha,
+      hasBhakootDosha: result.doshaCheck.hasBhakootDosha,
+      boyManglik: boyManglikResult.isManglik,
+      girlManglik: girlManglikResult.isManglik,
+      boyManglikCancellations: boyCancellations,
+      girlManglikCancellations: girlCancellations,
+      analysis: result.analysis,
+    );
+  }
+
+  /// Requires that [planet] is present in [chart].
+  ///
+  /// A chart that is missing a planet is malformed. Silently substituting a
+  /// placeholder longitude (or the Ashwini nakshatra) would fabricate a
+  /// compatibility result from invented data, so the failure is surfaced
+  /// instead.
+  static VedicPlanetInfo _requirePlanet(VedicChart chart, Planet planet) {
+    final info = chart.getPlanet(planet);
+    if (info == null) {
+      throw StateError(
+        'Chart for ${chart.location} at ${chart.dateTime.toIso8601String()} '
+        'has no position for ${planet.displayName}; cannot compute '
+        'compatibility.',
+      );
+    }
+    return info;
+  }
+
+  GunaScores calculateGunaMilan(VedicChart boyChart, VedicChart girlChart) {
+    final boyMoonInfo = _requirePlanet(boyChart, Planet.moon);
+    final girlMoonInfo = _requirePlanet(girlChart, Planet.moon);
 
     return GunaScores(
-      varna: calculateVarna(boyNakshatra, girlNakshatra),
+      varna: calculateVarna(boyMoonInfo.nakshatra, girlMoonInfo.nakshatra),
       vashya: calculateVashya(boyChart, girlChart),
-      tara: calculateTara(boyNakshatra, girlNakshatra, boyPada, girlPada),
-      yoni: calculateYoni(boyNakshatra, girlNakshatra),
+      tara: calculateTara(
+        boyMoonInfo.nakshatra,
+        girlMoonInfo.nakshatra,
+        boyMoonInfo.pada,
+        girlMoonInfo.pada,
+      ),
+      yoni: calculateYoni(boyMoonInfo.nakshatra, girlMoonInfo.nakshatra),
       grahaMaitri: calculateGrahaMaitri(boyChart, girlChart),
-      gana: calculateGana(boyNakshatra, girlNakshatra),
+      gana: calculateGana(boyMoonInfo.nakshatra, girlMoonInfo.nakshatra),
       bhakoot: calculateBhakoot(boyChart, girlChart),
       nadi: calculateNadi(boyChart, girlChart),
     );
   }
 
-  //  Varna Koota (max 1 point) 
+  //  Varna Koota (max 1 point)
   // Per standard Vedic texts (Muhurta Chintamani / Jataka Parijata):
   // Brahmin > Kshatriya > Vaishya > Shudra
   // Score 1 if boy's varna >= girl's varna, 0 otherwise.
@@ -80,65 +139,76 @@ class CompatibilityService {
     return 0;
   }
 
-  /// Returns the Varna for a given nakshatra per standard classification.
+  /// Returns the Varna for a given nakshatra per the Dakshin-Bharat
+  /// (nakshatra-based) classification.
   ///
-  /// Sources: Muhurta Chintamani, Brihat Parashara Hora Shastra
+  /// The 27 nakshatras are laid out in a boustrophedon (serpentine) cycle of the
+  /// four Varnas — Brahmin, Kshatriya, Vaishya, Shudra — running down from
+  /// Ashwini and back up again. This yields 7 Brahmin, 7 Kshatriya, 7 Vaishya
+  /// and 6 Shudra nakshatras.
+  ///
+  /// Sources: Kalidasa, *Poorvakalamrut* Ch. 3 (Vivaha-Melapaka Prakarana)
+  /// shloka 93; Madhaviya Grantha; B.V. Raman, *Muhurta*. All three agree on
+  /// every one of the 27 assignments, including Hasta and Uttara Phalguni as
+  /// Shudra, which the table below reproduces exactly.
+  ///
+  /// Every nakshatra is classified explicitly — an unrecognised name is a
+  /// programming error, not a silent default, so a schema change cannot quietly
+  /// mis-score Varna Koota.
   String _getNakshatraVarna(String nakshatra) {
-    // Brahmin: Krittika, Pushya, Ashlesha, Magha, U. Phalguni, Hasta,
-    //          Swati, Anuradha, Shravana, P. Ashadha, P. Bhadrapada, Revati
-    if ([
-      'Krittika',
-      'Pushya',
-      'Ashlesha',
-      'Magha',
-      'Uttara Phalguni',
-      'Hasta',
-      'Swati',
-      'Anuradha',
-      'Shravana',
-      'Purva Ashadha',
-      'Purva Bhadrapada',
-      'Revati',
-    ].contains(nakshatra)) {
-      return 'Brahmin';
+    const nakshatraVarna = {
+      // Brahmin (7)
+      'Ashwini': 'Brahmin',
+      'Pushya': 'Brahmin',
+      'Ashlesha': 'Brahmin',
+      'Vishakha': 'Brahmin',
+      'Anuradha': 'Brahmin',
+      'Shatabhisha': 'Brahmin',
+      'Purva Bhadrapada': 'Brahmin',
+      // Kshatriya (7)
+      'Bharani': 'Kshatriya',
+      'Punarvasu': 'Kshatriya',
+      'Magha': 'Kshatriya',
+      'Swati': 'Kshatriya',
+      'Jyeshtha': 'Kshatriya',
+      'Dhanishta': 'Kshatriya',
+      'Uttara Bhadrapada': 'Kshatriya',
+      // Vaishya (7)
+      'Krittika': 'Vaishya',
+      'Ardra': 'Vaishya',
+      'Purva Phalguni': 'Vaishya',
+      'Chitra': 'Vaishya',
+      'Mula': 'Vaishya',
+      'Shravana': 'Vaishya',
+      'Revati': 'Vaishya',
+      // Shudra (6)
+      'Rohini': 'Shudra',
+      'Mrigashira': 'Shudra',
+      'Uttara Phalguni': 'Shudra',
+      'Hasta': 'Shudra',
+      'Purva Ashadha': 'Shudra',
+      'Uttara Ashadha': 'Shudra',
+    };
+
+    final varna = nakshatraVarna[nakshatra];
+    if (varna == null) {
+      throw ArgumentError.value(
+        nakshatra,
+        'nakshatra',
+        'Not a recognised nakshatra name; cannot determine Varna.',
+      );
     }
-    // Kshatriya: Ashwini, Bharani, P. Phalguni, Chitra, Vishakha, Jyeshtha,
-    //            U. Ashadha, Dhanishta, Shatabhisha, U. Bhadrapada
-    if ([
-      'Ashwini',
-      'Bharani',
-      'Purva Phalguni',
-      'Chitra',
-      'Vishakha',
-      'Jyeshtha',
-      'Uttara Ashadha',
-      'Dhanishta',
-      'Shatabhisha',
-      'Uttara Bhadrapada',
-    ].contains(nakshatra)) {
-      return 'Kshatriya';
-    }
-    // Vaishya: Rohini, Mrigashira, Ardra, Punarvasu
-    if ([
-      'Rohini',
-      'Mrigashira',
-      'Ardra',
-      'Punarvasu',
-    ].contains(nakshatra)) {
-      return 'Vaishya';
-    }
-    // Shudra: Mula (remaining)
-    return 'Shudra';
+    return varna;
   }
 
-  //  Vashya Koota (max 2 points) 
+  //  Vashya Koota (max 2 points)
   // Traditional 5-category Vashya: Manava (human), Vanachara (wild),
   // Chatushpada (quadruped), Jalachara (aquatic), Keeta (insect).
   // Score 2 = same category, 1 = compatible, 0 = incompatible.
 
   int calculateVashya(VedicChart boyChart, VedicChart girlChart) {
-    final boyMoonLong = boyChart.getPlanet(Planet.moon)?.longitude ?? 0;
-    final girlMoonLong = girlChart.getPlanet(Planet.moon)?.longitude ?? 0;
+    final boyMoonLong = _requirePlanet(boyChart, Planet.moon).longitude;
+    final girlMoonLong = _requirePlanet(girlChart, Planet.moon).longitude;
     final boyMoonSign = Rashi.fromLongitude(boyMoonLong);
     final girlMoonSign = Rashi.fromLongitude(girlMoonLong);
 
@@ -148,9 +218,13 @@ class CompatibilityService {
     if (boyVashya == girlVashya) return 2;
     // Compatible pairs per tradition
     if ((boyVashya == 'Manava' && girlVashya == 'Vanachara') ||
-        (boyVashya == 'Vanachara' && girlVashya == 'Manava')) return 1;
+        (boyVashya == 'Vanachara' && girlVashya == 'Manava')) {
+      return 1;
+    }
     if ((boyVashya == 'Chatushpada' && girlVashya == 'Keeta') ||
-        (boyVashya == 'Keeta' && girlVashya == 'Chatushpada')) return 1;
+        (boyVashya == 'Keeta' && girlVashya == 'Chatushpada')) {
+      return 1;
+    }
     return 0;
   }
 
@@ -182,39 +256,40 @@ class CompatibilityService {
     }
   }
 
-  //  Tara Koota (max 3 points) 
+  //  Tara Koota (max 3 points)
   // Calculated in both directions (Boy -> Girl and Girl -> Boy).
   // Each direction yields 1.5 (auspicious) or 0 (inauspicious). Maximum score 3.
 
   double calculateTara(
-      String boyNakshatra, String girlNakshatra, int boyPada, int girlPada) {
+    String boyNakshatra,
+    String girlNakshatra,
+    int boyPada,
+    int girlPada,
+  ) {
     final boyNakshatraNum = _getNakshatraNumber(boyNakshatra);
     final girlNakshatraNum = _getNakshatraNumber(girlNakshatra);
 
     double score = 0;
 
-    // Boy to Girl
+    // Boy to Girl (count from Boy's nakshatra to Girl's nakshatra)
     final boyToGirlCount =
-        ((girlNakshatraNum - boyNakshatraNum) % 27 + 27) % 27;
-    final boyToGirlGroup = (boyToGirlCount ~/ 9) + 1;
-    if (_isTaraAuspicious(boyToGirlGroup)) {
+        ((girlNakshatraNum - boyNakshatraNum) % 27 + 27) % 27 + 1;
+    final boyTara = ((boyToGirlCount - 1) % 9) + 1;
+    // Auspicious taras: 1 (Janma), 2 (Sampat), 4 (Kshema), 6 (Sadhana), 8 (Mitra), 9 (Parama Mitra)
+    // Inauspicious taras: 3 (Vipat), 5 (Pratyari), 7 (Naidhana/Vadha)
+    if (boyTara != 3 && boyTara != 5 && boyTara != 7) {
       score += 1.5;
     }
 
-    // Girl to Boy
+    // Girl to Boy (count from Girl's nakshatra to Boy's nakshatra)
     final girlToBoyCount =
-        ((boyNakshatraNum - girlNakshatraNum) % 27 + 27) % 27;
-    final girlToBoyGroup = (girlToBoyCount ~/ 9) + 1;
-    if (_isTaraAuspicious(girlToBoyGroup)) {
+        ((boyNakshatraNum - girlNakshatraNum) % 27 + 27) % 27 + 1;
+    final girlTara = ((girlToBoyCount - 1) % 9) + 1;
+    if (girlTara != 3 && girlTara != 5 && girlTara != 7) {
       score += 1.5;
     }
 
     return score;
-  }
-
-  bool _isTaraAuspicious(int taraGroup) {
-    // Inauspicious: 3 (vipat), 5 (pratyak), 7 (vadha)
-    return taraGroup != 3 && taraGroup != 5 && taraGroup != 7;
   }
 
   int _getNakshatraNumber(String nakshatra) {
@@ -245,13 +320,13 @@ class CompatibilityService {
       'Shatabhisha',
       'Purva Bhadrapada',
       'Uttara Bhadrapada',
-      'Revati'
+      'Revati',
     ];
     final index = nakshatras.indexOf(nakshatra);
     return index >= 0 ? index + 1 : 1;
   }
 
-  //  Yoni Koota (max 4 points) 
+  //  Yoni Koota (max 4 points)
   // Per BPHS / standard texts: each nakshatra has an animal symbol (male/female).
   // Scoring: same animal = 4, friendly = 2, neutral = 1, enemy = 0.
 
@@ -290,8 +365,6 @@ class CompatibilityService {
     final boyAnimal = yoniAnimals[boyNakshatra] ?? 'Unknown';
     final girlAnimal = yoniAnimals[girlNakshatra] ?? 'Unknown';
 
-    if (boyAnimal == 'Unknown' || girlAnimal == 'Unknown') return 1;
-
     const yoniNames = [
       'Horse',
       'Elephant',
@@ -306,57 +379,74 @@ class CompatibilityService {
       'Deer',
       'Monkey',
       'Mongoose',
-      'Lion'
+      'Lion',
     ];
 
+    // Classical Yoni-Koota matrix (Muhurta Chintamani / Saravali).
+    //
+    // Scale: 4 = same Yoni, 3 = friendly, 2 = neutral, 1 = inimical,
+    // 0 = sworn enemy (predator/prey). The seven enemy pairs — Horse/Buffalo,
+    // Elephant/Lion, Goat/Monkey, Serpent/Mongoose, Dog/Deer, Cat/Rat and
+    // Cow/Tiger — are the only cells that score 0.
+    //
+    // Animal order must match `yoniNames` below:
+    // Horse, Elephant, Goat, Serpent, Dog, Cat, Rat, Cow, Buffalo, Tiger,
+    // Deer, Monkey, Mongoose, Lion.
     const yoniScoreMatrix = [
       // Horse (0)
-      [4, 3, 2, 3, 2, 2, 2, 2, 0, 2, 2, 3, 2, 2],
+      [4, 2, 2, 3, 2, 2, 2, 1, 0, 1, 3, 3, 2, 1],
       // Elephant (1)
-      [3, 4, 3, 3, 2, 2, 2, 2, 3, 2, 2, 3, 2, 0],
-      // Goat (2) [Sheep]
-      [2, 3, 4, 2, 2, 2, 2, 3, 3, 2, 2, 0, 3, 2],
-      // Serpent (3) [Snake]
-      [3, 3, 2, 4, 2, 3, 2, 2, 2, 2, 2, 2, 0, 2],
+      [2, 4, 3, 3, 2, 2, 2, 2, 3, 1, 2, 3, 2, 0],
+      // Goat (2)
+      [2, 3, 4, 2, 1, 2, 1, 3, 3, 1, 2, 0, 3, 1],
+      // Serpent (3)
+      [3, 3, 2, 4, 2, 1, 1, 1, 1, 2, 2, 2, 0, 2],
       // Dog (4)
-      [2, 2, 2, 2, 4, 3, 3, 2, 2, 2, 0, 2, 2, 2],
+      [2, 2, 1, 2, 4, 2, 1, 2, 2, 1, 0, 2, 1, 1],
       // Cat (5)
-      [2, 2, 2, 3, 3, 4, 0, 2, 2, 2, 3, 3, 2, 2],
+      [2, 2, 2, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2, 1],
       // Rat (6)
-      [2, 2, 2, 2, 3, 0, 4, 2, 2, 2, 2, 2, 2, 2],
+      [2, 2, 1, 1, 1, 0, 4, 2, 2, 2, 2, 2, 1, 2],
       // Cow (7)
-      [2, 2, 3, 2, 2, 2, 2, 4, 3, 0, 2, 2, 2, 2],
+      [1, 2, 3, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2, 1],
       // Buffalo (8)
-      [0, 3, 3, 2, 2, 2, 2, 3, 4, 2, 2, 2, 2, 2],
+      [0, 3, 3, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1],
       // Tiger (9)
-      [2, 2, 2, 2, 2, 2, 2, 0, 2, 4, 2, 2, 2, 3],
+      [1, 1, 1, 2, 1, 1, 2, 0, 1, 4, 1, 1, 2, 1],
       // Deer (10)
-      [2, 2, 2, 2, 0, 3, 2, 2, 2, 2, 4, 2, 2, 2],
+      [1, 2, 2, 2, 0, 3, 2, 3, 2, 1, 4, 2, 2, 1],
       // Monkey (11)
-      [3, 3, 0, 2, 2, 3, 2, 2, 2, 2, 2, 4, 3, 2],
+      [3, 3, 0, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3, 2],
       // Mongoose (12)
-      [2, 2, 3, 0, 2, 2, 2, 2, 2, 2, 2, 3, 4, 2],
+      [2, 2, 3, 0, 1, 2, 1, 2, 2, 2, 2, 3, 4, 2],
       // Lion (13)
-      [2, 0, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 4],
+      [1, 0, 1, 2, 1, 1, 2, 1, 2, 1, 1, 2, 2, 4],
     ];
 
     final boyIdx = yoniNames.indexOf(boyAnimal);
     final girlIdx = yoniNames.indexOf(girlAnimal);
 
-    if (boyIdx == -1 || girlIdx == -1) return 1; // Fallback
+    if (boyIdx == -1 || girlIdx == -1) {
+      throw ArgumentError(
+        'Yoni animal could not be resolved for one of the nakshatras '
+        '($boyNakshatra / $girlNakshatra).',
+      );
+    }
 
     return yoniScoreMatrix[boyIdx][girlIdx];
   }
 
-  //  Graha Maitri / Rashyadhipati Maitri Koota (max 5 points) 
+  //  Graha Maitri / Rashyadhipati Maitri Koota (max 5 points)
   // Based on friendship between Moon sign lords of bride and groom.
   // Planet friendship table from Brihat Parashara Hora Shastra.
 
   int calculateGrahaMaitri(VedicChart boyChart, VedicChart girlChart) {
-    final boyMoonSign =
-        Rashi.fromLongitude(boyChart.getPlanet(Planet.moon)?.longitude ?? 0);
-    final girlMoonSign =
-        Rashi.fromLongitude(girlChart.getPlanet(Planet.moon)?.longitude ?? 0);
+    final boyMoonSign = Rashi.fromLongitude(
+      _requirePlanet(boyChart, Planet.moon).longitude,
+    );
+    final girlMoonSign = Rashi.fromLongitude(
+      _requirePlanet(girlChart, Planet.moon).longitude,
+    );
 
     final boyLord = _getSignLord(boyMoonSign);
     final girlLord = _getSignLord(girlMoonSign);
@@ -397,36 +487,26 @@ class CompatibilityService {
   /// 2 = friend, 1 = neutral, -1 = enemy
   /// Source: BPHS natural friendship table.
   int _planetFriendship(Planet p1, Planet p2) {
-    // Natural friends of each planet
-    const friends = {
-      Planet.sun: [Planet.moon, Planet.mars, Planet.jupiter],
-      Planet.moon: [Planet.sun, Planet.mercury],
-      Planet.mars: [Planet.sun, Planet.moon, Planet.jupiter],
-      Planet.mercury: [Planet.sun, Planet.venus],
-      Planet.jupiter: [Planet.sun, Planet.moon, Planet.mars],
-      Planet.venus: [Planet.mercury, Planet.saturn],
-      Planet.saturn: [Planet.mercury, Planet.venus],
-    };
-    // Natural enemies
-    const enemies = {
-      Planet.sun: [Planet.saturn, Planet.venus],
-      Planet.moon: [Planet.saturn, Planet.mars, Planet.venus, Planet.jupiter],
-      Planet.mars: [Planet.mercury],
-      Planet.mercury: [Planet.moon],
-      Planet.jupiter: [Planet.mercury, Planet.venus],
-      Planet.venus: [Planet.sun, Planet.moon],
-      Planet.saturn: [Planet.sun, Planet.moon, Planet.mars],
-    };
-
-    if (friends[p1]?.contains(p2) == true) return 2;
-    if (enemies[p1]?.contains(p2) == true) return -1;
+    if (p1 == p2) return 2;
+    final rel = RelationshipCalculator.naturalRelationships[p1]?[p2];
+    if (rel == RelationshipType.friend) return 2;
+    if (rel == RelationshipType.enemy) return -1;
     return 1; // neutral
   }
 
-  //  Gana Koota (max 6 points) 
-  // Per BPHS / standard Jyotish:
-  // Deva (divine), Manushya (human), Rakshasa (demon)
-  // Scoring: same Gana = 6, compatible pairs = 3, incompatible = 0.
+  //  Gana Koota (max 6 points)
+  //  Gana Koota (max 6 points)
+  // Per BPHS / Parashara: Deva (divine), Manushya (human), Rakshasa (demonic).
+  // The three ganas hold nine nakshatras each.
+  //
+  // Scoring is DIRECTIONAL (groom = boy). The asymmetry is deliberate: it weighs
+  // which side carries the more forceful temperament and in which direction that
+  // pressure flows within the household.
+  //   same gana                -> 6
+  //   Deva groom + Manushya bride -> 6
+  //   Manushya groom + Deva bride   -> 5
+  //   Rakshasa groom + Deva bride   -> 1
+  //   every other cross-gana pair   -> 0
 
   int calculateGana(String boyNakshatra, String girlNakshatra) {
     // Standard Gana classification per BPHS
@@ -470,30 +550,47 @@ class CompatibilityService {
     final girlGana = _getGanaType(girlNakshatra, ganaTypes);
 
     if (boyGana == girlGana) return 6;
-    // Deva+Manushya is compatible (3 pts), Manushya+Deva also 3 pts
-    if ((boyGana == 'Deva' && girlGana == 'Manushya') ||
-        (boyGana == 'Manushya' && girlGana == 'Deva')) return 3;
-    // All combinations with Rakshasa score 0
-    return 0;
+    if (boyGana == 'Deva') {
+      // Deva groom + Manushya bride is a near-full match; Deva + Rakshasa is 0.
+      return girlGana == 'Manushya' ? 6 : 0;
+    }
+    if (boyGana == 'Manushya') {
+      // Manushya groom + Deva bride scores one point lower than the reverse.
+      if (girlGana == 'Deva') return 5;
+      // Manushya + Rakshasa is the tradition's severest clash.
+      return 0;
+    }
+    // Rakshasa groom: 1 against a Deva bride, 0 against Manushya.
+    return girlGana == 'Deva' ? 1 : 0;
   }
 
+  /// Returns the Gana for a nakshatra, or throws if the name is unrecognised.
+  ///
+  /// Falling back to a default would silently mis-score Gana Koota, so an
+  /// unknown name is surfaced as an error instead.
   String _getGanaType(String nakshatra, Map<String, List<String>> ganaTypes) {
     for (final entry in ganaTypes.entries) {
       if (entry.value.contains(nakshatra)) return entry.key;
     }
-    return 'Manushya'; // default
+    throw ArgumentError.value(
+      nakshatra,
+      'nakshatra',
+      'Not a recognised nakshatra name; cannot determine Gana.',
+    );
   }
 
-  //  Bhakoot Koota (max 7 points) 
+  //  Bhakoot Koota (max 7 points)
   // Score 7 if Moon signs have no problematic inter-sign relationship.
   // Bhakoot Dosha occurs for sign differences of 2/12, 5/9, or 6/8.
   // Score 0 if dosha, 7 otherwise.
 
   int calculateBhakoot(VedicChart boyChart, VedicChart girlChart) {
-    final boyMoonSign =
-        Rashi.fromLongitude(boyChart.getPlanet(Planet.moon)?.longitude ?? 0);
-    final girlMoonSign =
-        Rashi.fromLongitude(girlChart.getPlanet(Planet.moon)?.longitude ?? 0);
+    final boyMoonSign = Rashi.fromLongitude(
+      _requirePlanet(boyChart, Planet.moon).longitude,
+    );
+    final girlMoonSign = Rashi.fromLongitude(
+      _requirePlanet(girlChart, Planet.moon).longitude,
+    );
 
     if (_isBhakootDoshaCancelled(boyMoonSign, girlMoonSign)) {
       return 7;
@@ -539,7 +636,7 @@ class CompatibilityService {
     return false;
   }
 
-  //  Nadi Koota (max 8 points) 
+  //  Nadi Koota (max 8 points)
   // Nadi is determined by CYCLIC grouping of nakshatras (1,4,7,10... = Adi;
   // 2,5,8,11... = Madhya; 3,6,9,12... = Antya).
   // NOT sequential blocks of 9.
@@ -553,10 +650,12 @@ class CompatibilityService {
       return 8;
     }
 
-    final boyNadi =
-        _getNadiFromNakshatraIndex(boyMoonInfo?.position.nakshatraIndex ?? 0);
-    final girlNadi =
-        _getNadiFromNakshatraIndex(girlMoonInfo?.position.nakshatraIndex ?? 0);
+    final boyNadi = _getNadiFromNakshatraIndex(
+      boyMoonInfo?.position.nakshatraIndex ?? 0,
+    );
+    final girlNadi = _getNadiFromNakshatraIndex(
+      girlMoonInfo?.position.nakshatraIndex ?? 0,
+    );
 
     if (boyNadi == girlNadi) return 0; // Nadi Dosha
     return 8;
@@ -636,7 +735,7 @@ class CompatibilityService {
 
     final mars = chart.getPlanet(Planet.mars);
     if (mars == null) {
-      return ManglikDoshaResult(
+      return const ManglikDoshaResult(
         isManglik: false,
         housesAffected: [],
         severity: 'None',
@@ -646,12 +745,16 @@ class CompatibilityService {
 
     final ascendantSignStr = chart.ascendantSign;
     final ascendantSign = Rashi.values.firstWhere(
-        (r) => r.name.toLowerCase() == ascendantSignStr.toLowerCase(),
-        orElse: () => Rashi.aries);
-    final moonSign =
-        Rashi.fromLongitude(chart.getPlanet(Planet.moon)?.longitude ?? 0);
-    final venusSign =
-        Rashi.fromLongitude(chart.getPlanet(Planet.venus)?.longitude ?? 0);
+      (r) => r.name.toLowerCase() == ascendantSignStr.toLowerCase(),
+      orElse: () => Rashi.aries,
+    );
+    final moonSign = Rashi.fromLongitude(
+      _requirePlanet(chart, Planet.moon).longitude,
+    );
+    final venusSign = Rashi.fromLongitude(
+      _requirePlanet(chart, Planet.venus).longitude,
+    );
+
     final marsSign = Rashi.fromLongitude(mars.longitude);
 
     // Get houses of Mars from Ascendant, Moon, and Venus
@@ -670,12 +773,13 @@ class CompatibilityService {
       if (manglikFromAsc) housesAffected.add(marsFromAsc);
 
       // Determine severity
-      final doshaCount = (manglikFromAsc ? 1 : 0) +
+      final doshaCount =
+          (manglikFromAsc ? 1 : 0) +
           (manglikFromMoon ? 1 : 0) +
           (manglikFromVenus ? 1 : 0);
       severity = doshaCount >= 2 ? 'High' : 'Moderate';
 
-      //  Cancellation checks (Parihara) 
+      //  Cancellation checks (Parihara)
       bool isCancelled = false;
 
       // Rule 1: Mars in own sign (Aries, Scorpio) or exalted (Capricorn)
@@ -689,14 +793,17 @@ class CompatibilityService {
       // Rule 2: Mars conjunct (same sign as) Jupiter or Moon
       final jupiter = chart.getPlanet(Planet.jupiter);
       final moon = chart.getPlanet(Planet.moon);
-      final jupiterSign =
-          jupiter != null ? Rashi.fromLongitude(jupiter.longitude) : null;
-      final moonSignCurrent =
-          moon != null ? Rashi.fromLongitude(moon.longitude) : null;
+      final jupiterSign = jupiter != null
+          ? Rashi.fromLongitude(jupiter.longitude)
+          : null;
+      final moonSignCurrent = moon != null
+          ? Rashi.fromLongitude(moon.longitude)
+          : null;
       if (jupiterSign == marsSign || moonSignCurrent == marsSign) {
         isCancelled = true;
-        remedies
-            .add('Mars conjunct Jupiter/Moon  Dosha cancelled (Parihara 2)');
+        remedies.add(
+          'Mars conjunct Jupiter/Moon  Dosha cancelled (Parihara 2)',
+        );
       }
 
       // Rule 3: Mars in Leo or Aquarius (weakens dosha in houses 7 and 8)
@@ -707,8 +814,9 @@ class CompatibilityService {
 
       // Rule 4: Mars aspected (same sign) by Jupiter or Venus
       final venus = chart.getPlanet(Planet.venus);
-      final venusSignForAspect =
-          venus != null ? Rashi.fromLongitude(venus.longitude) : null;
+      final venusSignForAspect = venus != null
+          ? Rashi.fromLongitude(venus.longitude)
+          : null;
       // Whole-sign aspect: check if Jupiter or Venus is in a sign that
       // aspects Mars's sign (7th from each aspecting planet)
       bool marsAspectedByBenefic = false;
@@ -717,14 +825,16 @@ class CompatibilityService {
         if (jupAspectsSign == marsSign) marsAspectedByBenefic = true;
       }
       if (venusSignForAspect != null) {
-        final venAspectsSign =
-            Rashi.fromIndex((venusSignForAspect.index + 6) % 12);
+        final venAspectsSign = Rashi.fromIndex(
+          (venusSignForAspect.index + 6) % 12,
+        );
         if (venAspectsSign == marsSign) marsAspectedByBenefic = true;
       }
       if (marsAspectedByBenefic) {
         isCancelled = true;
         remedies.add(
-            'Mars aspected by Jupiter or Venus  Dosha cancelled (Parihara 4)');
+          'Mars aspected by Jupiter or Venus  Dosha cancelled (Parihara 4)',
+        );
       }
 
       // Rule 5: Mars is the lagna lord (Aries or Scorpio Ascendant)
@@ -761,13 +871,17 @@ class CompatibilityService {
   }
 
   NadiDoshaResult checkNadiDosha(VedicChart boyChart, VedicChart girlChart) {
-    final boyMoonInfo = boyChart.getPlanet(Planet.moon);
-    final girlMoonInfo = girlChart.getPlanet(Planet.moon);
+    final boyNakshatraIndex = _requirePlanet(
+      boyChart,
+      Planet.moon,
+    ).position.nakshatraIndex;
+    final girlNakshatraIndex = _requirePlanet(
+      girlChart,
+      Planet.moon,
+    ).position.nakshatraIndex;
 
-    final boyNadi =
-        _getNadiFromNakshatraIndex(boyMoonInfo?.position.nakshatraIndex ?? 0);
-    final girlNadi =
-        _getNadiFromNakshatraIndex(girlMoonInfo?.position.nakshatraIndex ?? 0);
+    final boyNadi = _getNadiFromNakshatraIndex(boyNakshatraIndex);
+    final girlNadi = _getNadiFromNakshatraIndex(girlNakshatraIndex);
 
     final hasDosha =
         boyNadi == girlNadi && !_isNadiDoshaCancelled(boyChart, girlChart);
@@ -780,11 +894,15 @@ class CompatibilityService {
   }
 
   BhakootDoshaResult checkBhakootDosha(
-      VedicChart boyChart, VedicChart girlChart) {
-    final boyMoonSign =
-        Rashi.fromLongitude(boyChart.getPlanet(Planet.moon)?.longitude ?? 0);
-    final girlMoonSign =
-        Rashi.fromLongitude(girlChart.getPlanet(Planet.moon)?.longitude ?? 0);
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    final boyMoonSign = Rashi.fromLongitude(
+      _requirePlanet(boyChart, Planet.moon).longitude,
+    );
+    final girlMoonSign = Rashi.fromLongitude(
+      _requirePlanet(girlChart, Planet.moon).longitude,
+    );
 
     final boySignNum = boyMoonSign.index + 1;
     final girlSignNum = girlMoonSign.index + 1;
@@ -797,7 +915,8 @@ class CompatibilityService {
     final pair = {fwdDist, revDist};
 
     // Bhakoot Dosha: 2/12, 5/9, or 6/8 inter-sign relationships
-    bool hasDosha = fwdDist != 1 &&
+    bool hasDosha =
+        fwdDist != 1 &&
         (pair.containsAll({2, 12}) ||
             pair.containsAll({5, 9}) ||
             pair.containsAll({6, 8}));
@@ -820,24 +939,23 @@ class CompatibilityService {
 
     return BhakootDoshaResult(
       hasDosha: hasDosha,
-      boyRashi: boyMoonSign.name,
-      girlRashi: girlMoonSign.name,
+      boyRashi: boyMoonSign.label,
+      girlRashi: girlMoonSign.label,
       description: description,
     );
   }
 
   DashaCompatibility calculateDashaCompatibility(
-      VedicChart boyChart, VedicChart girlChart) {
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
     const score = 5;
     final analysis = <String>[];
 
     analysis.add('Dasha compatibility is an advanced feature');
     analysis.add('Further analysis requires detailed Dasha timing');
 
-    return DashaCompatibility(
-      score: score,
-      analysis: analysis,
-    );
+    return DashaCompatibility(score: score, analysis: analysis);
   }
 
   CompatibilityLevel _getCompatibilityLevel(double score) {
@@ -846,5 +964,151 @@ class CompatibilityService {
     if (score >= 18) return CompatibilityLevel.good;
     if (score >= 12) return CompatibilityLevel.average;
     return CompatibilityLevel.poor;
+  }
+
+  // Rajju groups (0=Pada, 1=Kati, 2=Nabhi, 3=Kantha, 4=Siro) for 27 nakshatras.
+  static const _rajjuGroups = <int>[
+    0, 1, 2, 3, 4, 3, 2, 1, 0, // Ashwini..Ashlesha
+    0, 1, 2, 3, 4, 3, 2, 1, 0, // Magha..Jyeshtha
+    0, 1, 2, 3, 4, 3, 2, 1, 0, // Mula..Revati
+  ];
+
+  // Classical Vedha (mutually obstructing) nakshatra pairs (0-indexed).
+  static const _vedhaPairs = <int, int>{
+    0: 17, 17: 0, // Ashwini - Jyeshtha
+    1: 16, 16: 1, // Bharani - Anuradha
+    2: 15, 15: 2, // Krittika - Vishakha
+    3: 14, 14: 3, // Rohini - Swati
+    4: 22, 22: 4, // Mrigashira - Dhanishta (and Chitra=13)
+    5: 21, 21: 5, // Ardra - Shravana
+    6: 20, 20: 6, // Punarvasu - Uttara Ashadha
+    7: 19, 19: 7, // Pushya - Purva Ashadha
+    8: 18, 18: 8, // Ashlesha - Mula
+    9: 26, 26: 9, // Magha - Revati
+    10: 25, 25: 10, // Purva Phalguni - Uttara Bhadrapada
+    11: 24, 24: 11, // Uttara Phalguni - Purva Bhadrapada
+    12: 23, 23: 12, // Hasta - Shatabhisha
+    13: 22, // Chitra - Dhanishta
+  };
+
+  /// Calculates South Indian Dashakoota (10-Koota) marriage compatibility.
+  DashakootaResult calculateDashakoota(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    final boyMoon = boyChart.planets[Planet.moon]!;
+    final girlMoon = girlChart.planets[Planet.moon]!;
+    final boyNak = ((boyMoon.longitude / (360.0 / 27.0)).floor()) % 27;
+    final girlNak = ((girlMoon.longitude / (360.0 / 27.0)).floor()) % 27;
+
+    // Count from girl's nakshatra to boy's (1-indexed 1..27).
+    final countFromGirl = ((boyNak - girlNak + 27) % 27) + 1;
+    final dinaRem = countFromGirl % 9;
+    final dina = const {2, 4, 6, 8, 0}.contains(dinaRem);
+
+    final gana = calculateGana(boyMoon.nakshatra, girlMoon.nakshatra) >= 5;
+    final mahendra = const {
+      4,
+      7,
+      10,
+      13,
+      16,
+      19,
+      22,
+      25,
+    }.contains(countFromGirl);
+    final streeDeergha = countFromGirl >= 13;
+    final yoni = calculateYoni(boyMoon.nakshatra, girlMoon.nakshatra) >= 2;
+    final rashi = calculateBhakoot(boyChart, girlChart) > 0;
+    final rashyadhipati = calculateGrahaMaitri(boyChart, girlChart) >= 3;
+    final vashya = calculateVashya(boyChart, girlChart) >= 1;
+
+    final rajjuDosha = _rajjuGroups[boyNak] == _rajjuGroups[girlNak];
+    final rajju = !rajjuDosha;
+
+    final vedhaDosha =
+        _vedhaPairs[boyNak] == girlNak ||
+        (boyNak == 4 && girlNak == 13) ||
+        (boyNak == 13 && girlNak == 4);
+    final vedha = !vedhaDosha;
+
+    final flags = [
+      dina,
+      gana,
+      mahendra,
+      streeDeergha,
+      yoni,
+      rashi,
+      rashyadhipati,
+      vashya,
+      rajju,
+      vedha,
+    ];
+    final matchedCount = flags.where((f) => f).length;
+
+    return DashakootaResult(
+      dina: dina,
+      gana: gana,
+      mahendra: mahendra,
+      streeDeergha: streeDeergha,
+      yoni: yoni,
+      rashi: rashi,
+      rashyadhipati: rashyadhipati,
+      vashya: vashya,
+      rajju: rajju,
+      vedha: vedha,
+      matchedCount: matchedCount,
+      rajjuDosha: rajjuDosha,
+      vedhaDosha: vedhaDosha,
+      isRecommended: matchedCount >= 6 && !rajjuDosha && !vedhaDosha,
+    );
+  }
+
+  /// Calculates Papashamya (malefic dosha balance) from Lagna, Moon, and Venus
+  /// for Sun, Mars, Saturn, Rahu, and Ketu in houses {1, 2, 4, 7, 8, 12}.
+  PapashamyaResult calculatePapashamya(
+    VedicChart boyChart,
+    VedicChart girlChart,
+  ) {
+    final boyPoints = _papaPoints(boyChart);
+    final girlPoints = _papaPoints(girlChart);
+    final difference = (boyPoints - girlPoints).abs();
+    return PapashamyaResult(
+      boyPoints: boyPoints,
+      girlPoints: girlPoints,
+      difference: difference,
+      isBalanced: difference <= 1.0 || girlPoints <= boyPoints + 0.5,
+    );
+  }
+
+  double _papaPoints(VedicChart chart) {
+    const papaHouses = {1, 2, 4, 7, 8, 12};
+    const weightList = [1.0, 0.5, 0.25]; // Lagna=1.0, Moon=0.5, Venus=0.25
+    final lagnaSign = (chart.houses.ascendant / 30.0).floor() % 12;
+    final moonSign =
+        (chart.planets[Planet.moon]!.longitude / 30.0).floor() % 12;
+    final venusSign =
+        (chart.planets[Planet.venus]!.longitude / 30.0).floor() % 12;
+    final anchors = [lagnaSign, moonSign, venusSign];
+
+    final malefics = <double>[
+      chart.planets[Planet.sun]!.longitude,
+      chart.planets[Planet.mars]!.longitude,
+      chart.planets[Planet.saturn]!.longitude,
+      chart.rahu.longitude,
+      chart.ketu.longitude,
+    ];
+
+    var total = 0.0;
+    for (var a = 0; a < anchors.length; a++) {
+      for (final lon in malefics) {
+        final sign = (lon / 30.0).floor() % 12;
+        final house = ((sign - anchors[a] + 12) % 12) + 1;
+        if (papaHouses.contains(house)) {
+          total += weightList[a];
+        }
+      }
+    }
+    return total;
   }
 }

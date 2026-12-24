@@ -1,5 +1,6 @@
 import 'package:jyotish/src/models/geographic_location.dart';
 import 'package:jyotish/src/muhurta/muhurta.dart';
+import 'package:jyotish/src/astronomy/astrology_time_service.dart';
 import 'package:jyotish/src/astronomy/ephemeris_service.dart';
 
 /// Service for calculating Choghadiya periods.
@@ -20,49 +21,49 @@ class ChoghadiyaService {
       ChoghadiyaType.udveg, ChoghadiyaType.char, ChoghadiyaType.labh,
       ChoghadiyaType.amrit,
       ChoghadiyaType.kaal, ChoghadiyaType.shubh, ChoghadiyaType.rog,
-      ChoghadiyaType.udveg
+      ChoghadiyaType.udveg,
     ],
     1: [
       // Monday
       ChoghadiyaType.amrit, ChoghadiyaType.kaal, ChoghadiyaType.shubh,
       ChoghadiyaType.rog,
       ChoghadiyaType.udveg, ChoghadiyaType.char, ChoghadiyaType.labh,
-      ChoghadiyaType.amrit
+      ChoghadiyaType.amrit,
     ],
     2: [
       // Tuesday
       ChoghadiyaType.rog, ChoghadiyaType.udveg, ChoghadiyaType.char,
       ChoghadiyaType.labh,
       ChoghadiyaType.amrit, ChoghadiyaType.kaal, ChoghadiyaType.shubh,
-      ChoghadiyaType.rog
+      ChoghadiyaType.rog,
     ],
     3: [
       // Wednesday
       ChoghadiyaType.labh, ChoghadiyaType.amrit, ChoghadiyaType.kaal,
       ChoghadiyaType.shubh,
       ChoghadiyaType.rog, ChoghadiyaType.udveg, ChoghadiyaType.char,
-      ChoghadiyaType.labh
+      ChoghadiyaType.labh,
     ],
     4: [
       // Thursday
       ChoghadiyaType.shubh, ChoghadiyaType.rog, ChoghadiyaType.udveg,
       ChoghadiyaType.char,
       ChoghadiyaType.labh, ChoghadiyaType.amrit, ChoghadiyaType.kaal,
-      ChoghadiyaType.shubh
+      ChoghadiyaType.shubh,
     ],
     5: [
       // Friday
       ChoghadiyaType.char, ChoghadiyaType.labh, ChoghadiyaType.amrit,
       ChoghadiyaType.kaal,
       ChoghadiyaType.shubh, ChoghadiyaType.rog, ChoghadiyaType.udveg,
-      ChoghadiyaType.char
+      ChoghadiyaType.char,
     ],
     6: [
       // Saturday
       ChoghadiyaType.kaal, ChoghadiyaType.shubh, ChoghadiyaType.rog,
       ChoghadiyaType.udveg,
       ChoghadiyaType.char, ChoghadiyaType.labh, ChoghadiyaType.amrit,
-      ChoghadiyaType.kaal
+      ChoghadiyaType.kaal,
     ],
   };
 
@@ -73,7 +74,7 @@ class ChoghadiyaService {
       ChoghadiyaType.shubh, ChoghadiyaType.amrit, ChoghadiyaType.char,
       ChoghadiyaType.rog,
       ChoghadiyaType.kaal, ChoghadiyaType.labh, ChoghadiyaType.udveg,
-      ChoghadiyaType.shubh
+      ChoghadiyaType.shubh,
     ],
     1: [
       // Monday
@@ -96,46 +97,45 @@ class ChoghadiyaService {
       // Thu: Amrit, Char, Rog, Kaal, Labh, Udveg, Shubh, Amrit
       // Fri: Rog, Kaal, Labh, Udveg, Shubh, Amrit, Char, Rog
       // Sat: Labh, Udveg, Shubh, Amrit, Char, Rog, Kaal, Labh
-
       ChoghadiyaType.char, ChoghadiyaType.rog, ChoghadiyaType.kaal,
       ChoghadiyaType.labh,
       ChoghadiyaType.udveg, ChoghadiyaType.shubh, ChoghadiyaType.amrit,
-      ChoghadiyaType.char
+      ChoghadiyaType.char,
     ],
     2: [
       // Tuesday
       ChoghadiyaType.kaal, ChoghadiyaType.labh, ChoghadiyaType.udveg,
       ChoghadiyaType.shubh,
       ChoghadiyaType.amrit, ChoghadiyaType.char, ChoghadiyaType.rog,
-      ChoghadiyaType.kaal
+      ChoghadiyaType.kaal,
     ],
     3: [
       // Wednesday
       ChoghadiyaType.udveg, ChoghadiyaType.shubh, ChoghadiyaType.amrit,
       ChoghadiyaType.char,
       ChoghadiyaType.rog, ChoghadiyaType.kaal, ChoghadiyaType.labh,
-      ChoghadiyaType.udveg
+      ChoghadiyaType.udveg,
     ],
     4: [
       // Thursday
       ChoghadiyaType.amrit, ChoghadiyaType.char, ChoghadiyaType.rog,
       ChoghadiyaType.kaal,
       ChoghadiyaType.labh, ChoghadiyaType.udveg, ChoghadiyaType.shubh,
-      ChoghadiyaType.amrit
+      ChoghadiyaType.amrit,
     ],
     5: [
       // Friday
       ChoghadiyaType.rog, ChoghadiyaType.kaal, ChoghadiyaType.labh,
       ChoghadiyaType.udveg,
       ChoghadiyaType.shubh, ChoghadiyaType.amrit, ChoghadiyaType.char,
-      ChoghadiyaType.rog
+      ChoghadiyaType.rog,
     ],
     6: [
       // Saturday
       ChoghadiyaType.labh, ChoghadiyaType.udveg, ChoghadiyaType.shubh,
       ChoghadiyaType.amrit,
       ChoghadiyaType.char, ChoghadiyaType.rog, ChoghadiyaType.kaal,
-      ChoghadiyaType.labh
+      ChoghadiyaType.labh,
     ],
   };
 
@@ -147,20 +147,28 @@ class ChoghadiyaService {
     final sunriseSunset = await _ephemerisService.getSunriseSunset(
       date: dateTime,
       location: location,
+      hinduRising: true,
     );
     // Logic similar to HoraService for "previous day" night handling
-    var sunrise = sunriseSunset.$1;
-    var sunset = sunriseSunset.$2;
+    final sunrise = sunriseSunset.$1;
+    final sunset = sunriseSunset.$2;
 
     if (sunrise == null || sunset == null) throw Exception('No sunrise data');
 
+    final targetUtc = AstrologyTimeService.toUtc(
+      dateTime,
+      timezoneId: location.timezone,
+    );
     DateTime effectiveSunrise = sunrise;
     DateTime effectiveSunset = sunset;
 
-    if (dateTime.isBefore(sunrise)) {
+    if (targetUtc.isBefore(sunrise)) {
       final prevDate = dateTime.subtract(const Duration(days: 1));
       final prevInfo = await _ephemerisService.getSunriseSunset(
-          date: prevDate, location: location);
+        date: prevDate,
+        location: location,
+        hinduRising: true,
+      );
       if (prevInfo.$1 != null) {
         effectiveSunrise = prevInfo.$1!;
         effectiveSunset = prevInfo.$2!;
@@ -172,19 +180,23 @@ class ChoghadiyaService {
     // Night: 8 segments from Sunset to Next Sunrise
 
     DateTime nextSunrise;
-    if (dateTime.isAfter(effectiveSunset) ||
-        dateTime.isBefore(effectiveSunrise)) {
+    if (targetUtc.isAfter(effectiveSunset) ||
+        targetUtc.isBefore(effectiveSunrise)) {
       // Nighttime
       final nextDate = effectiveSunrise.add(const Duration(days: 1));
       final nextInfo = await _ephemerisService.getSunriseSunset(
-          date: nextDate, location: location);
+        date: nextDate,
+        location: location,
+        hinduRising: true,
+      );
       nextSunrise =
           nextInfo.$1 ?? effectiveSunrise.add(const Duration(hours: 24));
 
       final nightDuration = nextSunrise.difference(effectiveSunset);
       final segmentLength = nightDuration.inMicroseconds / 8;
-      final timeSinceSunset =
-          dateTime.difference(effectiveSunset).inMicroseconds;
+      final timeSinceSunset = targetUtc
+          .difference(effectiveSunset)
+          .inMicroseconds;
       final segmentIndex = (timeSinceSunset / segmentLength).floor();
 
       // Handle overflow if precision issues (e.g. at exactly next Sunrise)
@@ -194,10 +206,12 @@ class ChoghadiyaService {
           effectiveSunrise.weekday; // Weekday of the sunrise starting the day
       final type = _nightSequences[weekday]![adjustedIndex];
 
-      final startTime = effectiveSunset
-          .add(Duration(microseconds: (segmentLength * adjustedIndex).round()));
-      final endTime = effectiveSunset.add(Duration(
-          microseconds: (segmentLength * (adjustedIndex + 1)).round()));
+      final startTime = effectiveSunset.add(
+        Duration(microseconds: (segmentLength * adjustedIndex).round()),
+      );
+      final endTime = effectiveSunset.add(
+        Duration(microseconds: (segmentLength * (adjustedIndex + 1)).round()),
+      );
 
       return Choghadiya(
         type: type,
@@ -210,8 +224,9 @@ class ChoghadiyaService {
       // Daytime
       final dayDuration = effectiveSunset.difference(effectiveSunrise);
       final segmentLength = dayDuration.inMicroseconds / 8;
-      final timeSinceSunrise =
-          dateTime.difference(effectiveSunrise).inMicroseconds;
+      final timeSinceSunrise = targetUtc
+          .difference(effectiveSunrise)
+          .inMicroseconds;
       final segmentIndex = (timeSinceSunrise / segmentLength).floor();
 
       final adjustedIndex = segmentIndex >= 8 ? 7 : segmentIndex;
@@ -219,10 +234,12 @@ class ChoghadiyaService {
       final weekday = effectiveSunrise.weekday;
       final type = _daySequences[weekday]![adjustedIndex];
 
-      final startTime = effectiveSunrise
-          .add(Duration(microseconds: (segmentLength * adjustedIndex).round()));
-      final endTime = effectiveSunrise.add(Duration(
-          microseconds: (segmentLength * (adjustedIndex + 1)).round()));
+      final startTime = effectiveSunrise.add(
+        Duration(microseconds: (segmentLength * adjustedIndex).round()),
+      );
+      final endTime = effectiveSunrise.add(
+        Duration(microseconds: (segmentLength * (adjustedIndex + 1)).round()),
+      );
 
       return Choghadiya(
         type: type,

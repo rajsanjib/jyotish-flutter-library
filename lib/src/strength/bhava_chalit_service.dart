@@ -44,12 +44,19 @@ class BhavaChalitService {
     // Add Ketu
     allPlanetLongitudes[Planet.ketu] = chart.ketu.longitude;
 
+    final isWholeSign =
+        chart.houses.system.startsWith('Whole Sign') ||
+        chart.houses.system == 'W';
+
     final bhavas = <BhavaInfo>[];
     for (var i = 0; i < 12; i++) {
       final houseNumber = i + 1;
-      final midStart = midCusps[i]; // entering this bhava
-      final midEnd =
-          midCusps[(i + 1) % 12]; // exiting this bhava / entering next
+      final midStart = isWholeSign
+          ? cusps[i]
+          : midCusps[(i + 11) % 12]; // entering this bhava
+      final midEnd = isWholeSign
+          ? cusps[(i + 1) % 12]
+          : midCusps[i]; // exiting this bhava / entering next
 
       // Collect planets in this bhava
       final planetsInBhava = <Planet>[];
@@ -59,13 +66,15 @@ class BhavaChalitService {
         }
       }
 
-      bhavas.add(BhavaInfo(
-        houseNumber: houseNumber,
-        midCuspStart: midStart,
-        midCuspEnd: midEnd,
-        cusp: cusps[i],
-        planets: planetsInBhava,
-      ));
+      bhavas.add(
+        BhavaInfo(
+          houseNumber: houseNumber,
+          midCuspStart: midStart,
+          midCuspEnd: midEnd,
+          cusp: cusps[i],
+          planets: planetsInBhava,
+        ),
+      );
     }
 
     return BhavaChalit(bhavas: bhavas, chart: chart);
@@ -87,7 +96,7 @@ class BhavaChalitService {
   /// Handles the wrap-around correctly: midpoint of 350 and 10 is 0,
   /// not 180.
   double _angularMidpoint(double a, double b) {
-    var diff = (b - a + 360) % 360;
+    final diff = (b - a + 360) % 360;
     return (a + diff / 2) % 360;
   }
 }

@@ -1,0 +1,424 @@
+{
+  "charts": [
+    {
+      "id": "delhi_1995_traditionalist",
+      "description": "Standard Indian natal chart (New Delhi, Lahiri Mean Node)",
+      "dateTimeUtc": "1995-08-20T05:00:00.000Z",
+      "latitude": 28.6139,
+      "longitude": 77.209,
+      "altitude": 216.0,
+      "timezone": "Asia/Kolkata",
+      "preset": "traditionalist",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 182.747013,
+        "ascendantSign": "Libra",
+        "longitudes": {
+          "sun": 122.929556,
+          "moon": 55.638101,
+          "mercury": 143.353039,
+          "venus": 122.711151,
+          "mars": 174.482675,
+          "jupiter": 222.199024,
+          "saturn": 329.393259,
+          "rahu": 185.72784,
+          "ketu": 5.72784
+        },
+        "d9AscendantSign": "Libra",
+        "moonNakshatra": "Mrigashira",
+        "moonPada": 1,
+        "vimshottariFirstLord": "Mars",
+        "balanceOfFirstDasha": 2114.7964,
+        "savTotal": 337,
+        "atmakaraka": "saturn",
+        "shadbalaTotal": {
+          "sun": 695.88,
+          "moon": 300.44,
+          "mercury": 376.24,
+          "venus": 269.34,
+          "mars": 229.28,
+          "jupiter": 474.71,
+          "saturn": 480.67
+        }
+      }
+    },
+    {
+      "id": "j2000_jhora_preset",
+      "description": "J2000.0 epoch at Greenwich using JHora preset (True Pushya + True Node)",
+      "dateTimeUtc": "2000-01-01T12:00:00.000Z",
+      "latitude": 51.4769,
+      "longitude": -0.0005,
+      "altitude": 0.0,
+      "timezone": "UTC",
+      "preset": "jhora",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 1.258379,
+        "ascendantSign": "Aries",
+        "longitudes": {
+          "sun": 257.363155,
+          "moon": 200.317988,
+          "mercury": 248.883514,
+          "venus": 218.560025,
+          "mars": 304.957539,
+          "jupiter": 2.247325,
+          "saturn": 17.3899,
+          "rahu": 100.948261,
+          "ketu": 280.948261
+        },
+        "d9AscendantSign": "Aries",
+        "moonNakshatra": "Vishakha",
+        "moonPada": 1,
+        "vimshottariFirstLord": "Jupiter",
+        "balanceOfFirstDasha": 5704.6259,
+        "savTotal": 337,
+        "atmakaraka": "moon",
+        "shadbalaTotal": {
+          "sun": 428.47,
+          "moon": 310.01,
+          "mercury": 473.27,
+          "venus": 308.04,
+          "mars": 395.46,
+          "jupiter": 549.46,
+          "saturn": 252.44
+        }
+      }
+    },
+    {
+      "id": "arctic_tromso_solstice",
+      "description": "High-latitude Arctic solstice chart (69.65N, Whole Sign polar safety)",
+      "dateTimeUtc": "1990-06-21T12:00:00.000Z",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "altitude": 10.0,
+      "timezone": "Europe/Oslo",
+      "preset": "traditionalist",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 165.493385,
+        "ascendantSign": "Virgo",
+        "longitudes": {
+          "sun": 66.134958,
+          "moon": 48.041712,
+          "mercury": 53.058071,
+          "venus": 32.125561,
+          "mars": 351.609366,
+          "jupiter": 83.474941,
+          "saturn": 269.939039,
+          "rahu": 285.65624,
+          "ketu": 105.65624
+        },
+        "d9AscendantSign": "Taurus",
+        "moonNakshatra": "Rohini",
+        "moonPada": 3,
+        "vimshottariFirstLord": "Moon",
+        "balanceOfFirstDasha": 1449.5735,
+        "savTotal": 337,
+        "atmakaraka": "saturn",
+        "shadbalaTotal": {
+          "sun": 620.34,
+          "moon": 237.47,
+          "mercury": 310.51,
+          "venus": 417.14,
+          "mars": 383.83,
+          "jupiter": 515.65,
+          "saturn": 475.92
+        }
+      }
+    },
+    {
+      "id": "sydney_1988_southern",
+      "description": "Southern hemisphere chart (Sydney, Modern Precision True Node)",
+      "dateTimeUtc": "1988-03-15T03:15:00.000Z",
+      "latitude": -33.8688,
+      "longitude": 151.2093,
+      "altitude": 19.0,
+      "timezone": "Australia/Sydney",
+      "preset": "modernPrecision",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 62.662404,
+        "ascendantSign": "Gemini",
+        "longitudes": {
+          "sun": 331.066566,
+          "moon": 289.86446,
+          "mercury": 304.666073,
+          "venus": 15.943795,
+          "mars": 260.953457,
+          "jupiter": 7.681553,
+          "saturn": 248.266689,
+          "rahu": 329.401672,
+          "ketu": 149.401672
+        },
+        "d9AscendantSign": "Libra",
+        "moonNakshatra": "Shravana",
+        "moonPada": 3,
+        "vimshottariFirstLord": "Moon",
+        "balanceOfFirstDasha": 950.2544,
+        "savTotal": 337,
+        "atmakaraka": "mars",
+        "shadbalaTotal": {
+          "sun": 547.54,
+          "moon": 345.92,
+          "mercury": 320.65,
+          "venus": 340.92,
+          "mars": 463.77,
+          "jupiter": 480.56,
+          "saturn": 464.47
+        }
+      }
+    },
+    {
+      "id": "india_1947_independence",
+      "description": "Historical 1947-08-15 00:00 IST chart (New Delhi)",
+      "dateTimeUtc": "1947-08-14T18:30:00.000Z",
+      "latitude": 28.6139,
+      "longitude": 77.209,
+      "altitude": 216.0,
+      "timezone": "Asia/Kolkata",
+      "preset": "traditionalist",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 37.72864,
+        "ascendantSign": "Taurus",
+        "longitudes": {
+          "sun": 117.985388,
+          "moon": 93.979939,
+          "mercury": 103.670648,
+          "venus": 112.557566,
+          "mars": 67.452608,
+          "jupiter": 205.874056,
+          "saturn": 110.469421,
+          "rahu": 35.066095,
+          "ketu": 215.066095
+        },
+        "d9AscendantSign": "Pisces",
+        "moonNakshatra": "Pushya",
+        "moonPada": 1,
+        "vimshottariFirstLord": "Saturn",
+        "balanceOfFirstDasha": 6603.2039,
+        "savTotal": 337,
+        "atmakaraka": "sun",
+        "shadbalaTotal": {
+          "sun": 379.18,
+          "moon": 396.14,
+          "mercury": 370.22,
+          "venus": 455.51,
+          "mars": 382.89,
+          "jupiter": 271.96,
+          "saturn": 346.88
+        }
+      }
+    },
+    {
+      "id": "mumbai_1985_kp",
+      "description": "KP System chart (Mumbai, KP VP291 + Placidus)",
+      "dateTimeUtc": "1985-11-10T03:15:00.000Z",
+      "latitude": 19.076,
+      "longitude": 72.8777,
+      "altitude": 14.0,
+      "timezone": "Asia/Kolkata",
+      "preset": "kp",
+      "houseSystem": "P",
+      "expected": {
+        "ascendant": 230.403571,
+        "ascendantSign": "Scorpio",
+        "longitudes": {
+          "sun": 204.086025,
+          "moon": 169.435405,
+          "mercury": 226.989257,
+          "venus": 187.049373,
+          "mars": 164.871363,
+          "jupiter": 285.806742,
+          "saturn": 215.594927,
+          "rahu": 14.983879,
+          "ketu": 194.983879
+        },
+        "d9AscendantSign": "Capricorn",
+        "moonNakshatra": "Hasta",
+        "moonPada": 3,
+        "vimshottariFirstLord": "Moon",
+        "balanceOfFirstDasha": 1067.7889,
+        "savTotal": 337,
+        "atmakaraka": "sun",
+        "shadbalaTotal": {
+          "sun": 381.74,
+          "moon": 333.46,
+          "mercury": 549.22,
+          "venus": 295.98,
+          "mars": 330.86,
+          "jupiter": 333.0,
+          "saturn": 329.44
+        }
+      }
+    },
+    {
+      "id": "bengaluru_1975_raman",
+      "description": "B.V. Raman preset chart (Bengaluru, Raman Ayanamsa + Mean Node)",
+      "dateTimeUtc": "1975-05-12T01:00:00.000Z",
+      "latitude": 12.9716,
+      "longitude": 77.5946,
+      "altitude": 920.0,
+      "timezone": "Asia/Kolkata",
+      "preset": "bvRaman",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 36.724204,
+        "ascendantSign": "Taurus",
+        "longitudes": {
+          "sun": 28.639363,
+          "moon": 37.535872,
+          "mercury": 49.625411,
+          "venus": 70.415132,
+          "mars": 330.91936,
+          "jupiter": 350.628593,
+          "saturn": 82.836445,
+          "rahu": 219.590102,
+          "ketu": 39.590102
+        },
+        "d9AscendantSign": "Pisces",
+        "moonNakshatra": "Krittika",
+        "moonPada": 4,
+        "vimshottariFirstLord": "Sun",
+        "balanceOfFirstDasha": 405.0102,
+        "savTotal": 337,
+        "atmakaraka": "sun",
+        "shadbalaTotal": {
+          "sun": 477.25,
+          "moon": 507.68,
+          "mercury": 569.28,
+          "venus": 432.04,
+          "mars": 378.77,
+          "jupiter": 401.75,
+          "saturn": 316.91
+        }
+      }
+    },
+    {
+      "id": "reykjavik_2026_eclipse",
+      "description": "2026-08-12 total solar eclipse window (Reykjavik)",
+      "dateTimeUtc": "2026-08-12T17:47:00.000Z",
+      "latitude": 64.1466,
+      "longitude": -21.9426,
+      "altitude": 15.0,
+      "timezone": "Atlantic/Reykjavik",
+      "preset": "modernPrecision",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 220.795928,
+        "ascendantSign": "Scorpio",
+        "longitudes": {
+          "sun": 115.810886,
+          "moon": 115.906711,
+          "mercury": 100.894007,
+          "venus": 161.670312,
+          "mars": 66.688971,
+          "jupiter": 105.323497,
+          "saturn": 350.279015,
+          "rahu": 305.561881,
+          "ketu": 125.561881
+        },
+        "d9AscendantSign": "Libra",
+        "moonNakshatra": "Ashlesha",
+        "moonPada": 3,
+        "vimshottariFirstLord": "Mercury",
+        "balanceOfFirstDasha": 1906.2193,
+        "savTotal": 337,
+        "atmakaraka": "moon",
+        "shadbalaTotal": {
+          "sun": 445.9,
+          "moon": 297.0,
+          "mercury": 403.12,
+          "venus": 292.4,
+          "mars": 359.73,
+          "jupiter": 469.56,
+          "saturn": 477.75
+        }
+      }
+    },
+    {
+      "id": "varanasi_2026_akshaya",
+      "description": "2026-04-19 Akshaya Tritiya reference chart (Varanasi)",
+      "dateTimeUtc": "2026-04-19T00:30:00.000Z",
+      "latitude": 25.3176,
+      "longitude": 82.9739,
+      "altitude": 81.0,
+      "timezone": "Asia/Kolkata",
+      "preset": "traditionalist",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 12.336159,
+        "ascendantSign": "Aries",
+        "longitudes": {
+          "sun": 4.751336,
+          "moon": 25.940209,
+          "mercury": 341.460289,
+          "venus": 29.504366,
+          "mars": 342.922668,
+          "jupiter": 83.174044,
+          "saturn": 343.529049,
+          "rahu": 312.22619,
+          "ketu": 132.22619
+        },
+        "d9AscendantSign": "Cancer",
+        "moonNakshatra": "Bharani",
+        "moonPada": 4,
+        "vimshottariFirstLord": "Venus",
+        "balanceOfFirstDasha": 398.0078,
+        "savTotal": 337,
+        "atmakaraka": "venus",
+        "shadbalaTotal": {
+          "sun": 616.58,
+          "moon": 365.35,
+          "mercury": 381.12,
+          "venus": 405.41,
+          "mars": 427.24,
+          "jupiter": 425.97,
+          "saturn": 225.98
+        }
+      }
+    },
+    {
+      "id": "nyc_millennium_eve",
+      "description": "Year-boundary cuspal chart (New York, 1999-12-31 23:59:59 UTC)",
+      "dateTimeUtc": "1999-12-31T23:59:59.000Z",
+      "latitude": 40.7128,
+      "longitude": -74.006,
+      "altitude": 10.0,
+      "timezone": "America/New_York",
+      "preset": "jhora",
+      "houseSystem": "W",
+      "expected": {
+        "ascendant": 106.593446,
+        "ascendantSign": "Cancer",
+        "longitudes": {
+          "sun": 256.853458,
+          "moon": 194.287401,
+          "mercury": 248.106044,
+          "venus": 217.955653,
+          "mars": 304.569716,
+          "jupiter": 2.227385,
+          "saturn": 17.40012,
+          "rahu": 100.973917,
+          "ketu": 280.973917
+        },
+        "d9AscendantSign": "Scorpio",
+        "moonNakshatra": "Swati",
+        "moonPada": 3,
+        "vimshottariFirstLord": "Rahu",
+        "balanceOfFirstDasha": 2816.8109,
+        "savTotal": 337,
+        "atmakaraka": "meanNode",
+        "shadbalaTotal": {
+          "sun": 361.3,
+          "moon": 404.89,
+          "mercury": 403.61,
+          "venus": 356.66,
+          "mars": 422.02,
+          "jupiter": 478.45,
+          "saturn": 265.9
+        }
+      }
+    }
+  ]
+}

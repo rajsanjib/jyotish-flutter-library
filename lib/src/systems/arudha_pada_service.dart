@@ -21,15 +21,26 @@ class ArudhaPadaService {
     );
   }
 
+  /// Alias for [calculateArudhaPadas] to support legacy tests.
+  ArudhaPadaResult getArudhaPadas(VedicChart chart) =>
+      calculateArudhaPadas(chart);
+
   /// Calculates Arudha Lagna (AL).
   ArudhaPadaInfo calculateArudhaLagna(VedicChart chart) {
     return _calculateArudhaForHouse(chart, 1);
   }
 
+  /// Alias for [calculateArudhaLagna] to support legacy tests.
+  ArudhaPadaInfo getArudhaLagna(VedicChart chart) =>
+      calculateArudhaLagna(chart);
+
   /// Calculates Upapada (UL).
   ArudhaPadaInfo calculateUpapada(VedicChart chart) {
     return _calculateArudhaForHouse(chart, 12);
   }
+
+  /// Alias for [calculateUpapada] to support legacy tests.
+  ArudhaPadaInfo getUpapada(VedicChart chart) => calculateUpapada(chart);
 
   ArudhaPadaInfo _calculateArudhaForHouse(VedicChart chart, int houseNumber) {
     // 1. Identify Sign of the House
@@ -97,7 +108,7 @@ class ArudhaPadaService {
 
     // Check distance between Original House and Calculated Arudha
     // (Arudha - House + 12) % 12 + 1
-    int distFromHouse = (arudhaIndex - houseSignIdx + 12) % 12 + 1;
+    final int distFromHouse = (arudhaIndex - houseSignIdx + 12) % 12 + 1;
 
     // Exception 1: Arudha falls in the House itself (Dist 1)
     if (distFromHouse == 1) {
@@ -122,12 +133,13 @@ class ArudhaPadaService {
 
     // Name
     String name;
-    if (houseNumber == 1)
+    if (houseNumber == 1) {
       name = 'AL';
-    else if (houseNumber == 12)
+    } else if (houseNumber == 12) {
       name = 'UL';
-    else
+    } else {
       name = 'A$houseNumber';
+    }
 
     return ArudhaPadaInfo(
       houseNumber: houseNumber,
@@ -143,26 +155,39 @@ class ArudhaPadaService {
     if (rashi == Rashi.scorpio) {
       return _getStrongerLord(chart, Planet.mars, Planet.ketu, rashi);
     } else if (rashi == Rashi.aquarius) {
-      return _getStrongerLord(
-          chart, Planet.saturn, Planet.meanNode, rashi); // Rahu
+      final rahuPlanet = chart.getPlanet(Planet.meanNode) != null
+          ? Planet.meanNode
+          : (chart.getPlanet(Planet.trueNode) != null
+                ? Planet.trueNode
+                : Planet.meanNode);
+      return _getStrongerLord(chart, Planet.saturn, rahuPlanet, rashi); // Rahu
     } else {
       final lord = _getSignLord(rashi);
       final lordInfo = chart.getPlanet(lord);
-      if (lordInfo == null)
+      if (lordInfo == null) {
         throw Exception('Lord position not found for $lord');
+      }
       return Rashi.fromLongitude(lordInfo.longitude);
     }
   }
 
   /// Jaimini Strength rules to find stronger of two lords:
-  /// 1. Planet with more planets in its sign is stronger.
+  /// 1. The lord that is ALONE is stronger (an engrossed lord is weakened).
   /// 2. If one is in the sign itself and other is not, the one NOT in sign is stronger (for Arudha).
   /// 3. If still equal, the one with more degrees is stronger.
   Rashi _getStrongerLord(
-      VedicChart chart, Planet p1, Planet p2, Rashi ownSign) {
+    VedicChart chart,
+    Planet p1,
+    Planet p2,
+    Rashi ownSign,
+  ) {
     final info1 = chart.getPlanet(p1);
-    final info2 = chart.getPlanet(p2);
+    var info2 = chart.getPlanet(p2);
 
+    if (info1 == null && info2 == null) {
+      if (p2 == Planet.meanNode) info2 = chart.getPlanet(Planet.trueNode);
+      if (p2 == Planet.trueNode) info2 = chart.getPlanet(Planet.meanNode);
+    }
     if (info1 == null && info2 == null) throw Exception('Lords not found');
     if (info1 == null) return Rashi.fromLongitude(info2!.longitude);
     if (info2 == null) return Rashi.fromLongitude(info1.longitude);
@@ -175,15 +200,27 @@ class ArudhaPadaService {
     if (sign2 == ownSign && sign1 != ownSign) return sign1;
 
     // Rule 1: More planets in sign
-    final planets1 = chart.planets.values
-        .where((p) => Rashi.fromLongitude(p.longitude) == sign1)
+    final allLongitudes = [
+      ...chart.planets.values.map((p) => p.longitude),
+      chart.rahu.longitude,
+      chart.ketu.longitude,
+    ];
+    final planets1 = allLongitudes
+        .where((lng) => Rashi.fromLongitude(lng) == sign1)
         .length;
-    final planets2 = chart.planets.values
-        .where((p) => Rashi.fromLongitude(p.longitude) == sign2)
+    final planets2 = allLongitudes
+        .where((lng) => Rashi.fromLongitude(lng) == sign2)
         .length;
 
-    if (planets1 > planets2) return sign1;
-    if (planets2 > planets1) return sign2;
+    // Rule 1: the lord that is ALONE is stronger.
+    //
+    // A lord already engrossed with other planets is weakened as a lord, so for
+    // the dual-lord signs (Scorpio: Mars/Ketu; Aquarius: Saturn/Rahu) the
+    // unassociated planet is taken as the sign lord. This is the opposite of
+    // counting the more crowded sign, and it is consistent with Rule 2 above,
+    // which likewise prefers the candidate that is NOT tied up in the sign.
+    if (planets1 < planets2) return sign1;
+    if (planets2 < planets1) return sign2;
 
     // Rule 3: More degrees
     final deg1 = info1.longitude % 30;

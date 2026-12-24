@@ -28,17 +28,12 @@ class PanchangStrengthService {
         level = ChandrabalamLevel.weak;
       }
 
-      entries.add(ChandrabalamEntry(
-        rashiIndex: i,
-        level: level,
-        position: position,
-      ));
+      entries.add(
+        ChandrabalamEntry(rashiIndex: i, level: level, position: position),
+      );
     }
 
-    return ChandrabalamInfo(
-      moonRashiIndex: rashiIndex,
-      entries: entries,
-    );
+    return ChandrabalamInfo(moonRashiIndex: rashiIndex, entries: entries);
   }
 
   /// Calculates Tarabalam (Star strength) for a specific birth Nakshatra.
@@ -61,5 +56,57 @@ class PanchangStrengthService {
       birthNakshatraIndex: birthNakshatraIndex,
       taraType: taraType,
     );
+  }
+
+  /// Calculates which Rashi and exact Nakshatra Padas experience **Ashtama Chandra**
+  /// (Moon in the 8th Rashi from the native's natal Moon sign).
+  AshtamaChandraInfo calculateAshtamaChandra({
+    required NakshatraInfo currentMoonNakshatra,
+  }) {
+    final moonRashi = (currentMoonNakshatra.longitude / 30).floor() % 12;
+    final affectedRashi = (moonRashi - 7 + 12) % 12;
+    final startGlobalPada = affectedRashi * 9;
+    final endGlobalPada = startGlobalPada + 8;
+
+    final grouped = <int, List<int>>{};
+    for (int gp = startGlobalPada; gp <= endGlobalPada; gp++) {
+      final nakIdx0 = gp ~/ 4;
+      final pada = (gp % 4) + 1;
+      grouped.putIfAbsent(nakIdx0, () => []).add(pada);
+    }
+
+    final ranges = grouped.entries.map((e) {
+      final padas = e.value;
+      return AshtamaChandraPadaRange(
+        nakshatraNumber: e.key + 1,
+        nakshatraName: NakshatraInfo.nakshatraNames[e.key],
+        startPada: padas.first,
+        endPada: padas.last,
+      );
+    }).toList();
+
+    return AshtamaChandraInfo(
+      moonRashiIndex: moonRashi,
+      affectedRashiIndex: affectedRashi,
+      affectedPadas: ranges,
+    );
+  }
+
+  /// Returns all 1-based birth Nakshatra numbers (1-27) that have auspicious
+  /// Tarabalam when the Moon is in [currentMoonNakshatra].
+  List<int> getGoodTarabalamNakshatras({
+    required NakshatraInfo currentMoonNakshatra,
+  }) {
+    final good = <int>[];
+    for (int i = 0; i < 27; i++) {
+      final info = calculateTarabalam(
+        birthNakshatraIndex: i,
+        currentNakshatra: currentMoonNakshatra,
+      );
+      if (info.isAuspicious) {
+        good.add(i + 1);
+      }
+    }
+    return good;
   }
 }

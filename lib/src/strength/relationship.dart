@@ -15,6 +15,21 @@ enum RelationshipType {
   String toString() => displayName;
 }
 
+/// Compound relationships between planets (Panchadha Maitri).
+enum CompoundRelationship {
+  greatFriend('Great Friend'),
+  friend('Friend'),
+  neutral('Neutral'),
+  enemy('Enemy'),
+  greatEnemy('Great Enemy');
+
+  const CompoundRelationship(this.displayName);
+  final String displayName;
+
+  @override
+  String toString() => displayName;
+}
+
 /// Nature of a planetary relationship component.
 enum RelationshipNature { natural, temporary, compound }
 
@@ -44,101 +59,110 @@ class RelationshipCalculator {
   /// Natural relationships (Naisargika Maitri).
   static const Map<Planet, Map<Planet, RelationshipType>> naturalRelationships =
       {
-    Planet.sun: {
-      Planet.moon: RelationshipType.friend,
-      Planet.mars: RelationshipType.friend,
-      Planet.jupiter: RelationshipType.friend,
-      Planet.venus: RelationshipType.enemy,
-      Planet.saturn: RelationshipType.enemy,
-      Planet.mercury: RelationshipType.neutral,
-    },
-    Planet.moon: {
-      Planet.sun: RelationshipType.friend,
-      Planet.mercury: RelationshipType.friend,
-      Planet.mars: RelationshipType.neutral,
-      Planet.jupiter: RelationshipType.neutral,
-      Planet.venus: RelationshipType.neutral,
-      Planet.saturn: RelationshipType.neutral,
-    },
-    Planet.mars: {
-      Planet.sun: RelationshipType.friend,
-      Planet.moon: RelationshipType.friend,
-      Planet.jupiter: RelationshipType.friend,
-      Planet.mercury: RelationshipType.enemy,
-      Planet.venus: RelationshipType.neutral,
-      Planet.saturn: RelationshipType.neutral,
-    },
-    Planet.mercury: {
-      Planet.sun: RelationshipType.friend,
-      Planet.venus: RelationshipType.friend,
-      Planet.moon: RelationshipType.enemy,
-      Planet.mars: RelationshipType.neutral,
-      Planet.jupiter: RelationshipType.neutral,
-      Planet.saturn: RelationshipType.neutral,
-    },
-    Planet.jupiter: {
-      Planet.sun: RelationshipType.friend,
-      Planet.moon: RelationshipType.friend,
-      Planet.mars: RelationshipType.friend,
-      Planet.mercury: RelationshipType.enemy,
-      Planet.venus: RelationshipType.enemy,
-      Planet.saturn: RelationshipType.neutral,
-    },
-    Planet.venus: {
-      Planet.mercury: RelationshipType.friend,
-      Planet.saturn: RelationshipType.friend,
-      Planet.sun: RelationshipType.enemy,
-      Planet.moon: RelationshipType.enemy,
-      Planet.mars: RelationshipType.neutral,
-      Planet.jupiter: RelationshipType.neutral,
-    },
-    Planet.saturn: {
-      Planet.mercury: RelationshipType.friend,
-      Planet.venus: RelationshipType.friend,
-      Planet.sun: RelationshipType.enemy,
-      Planet.moon: RelationshipType.enemy,
-      Planet.mars: RelationshipType.enemy,
-      Planet.jupiter: RelationshipType.neutral,
-    },
-    // Rahu acts like Saturn (per Narasimha Rao / BPHS Sambandha Adhyaya)
-    Planet.meanNode: {
-      Planet.mercury: RelationshipType.friend,
-      Planet.venus: RelationshipType.friend,
-      Planet.saturn: RelationshipType.friend,
-      Planet.sun: RelationshipType.enemy,
-      Planet.moon: RelationshipType.enemy,
-      Planet.mars: RelationshipType.enemy,
-      Planet.jupiter: RelationshipType.neutral,
-    },
-    // Ketu acts like Mars
-    Planet.ketu: {
-      Planet.sun: RelationshipType.friend,
-      Planet.moon: RelationshipType.friend,
-      Planet.jupiter: RelationshipType.friend,
-      Planet.mercury: RelationshipType.enemy,
-      Planet.venus: RelationshipType.neutral,
-      Planet.saturn: RelationshipType.neutral,
-      Planet.mars: RelationshipType.neutral,
-    },
-  };
+        Planet.sun: {
+          Planet.moon: RelationshipType.friend,
+          Planet.mars: RelationshipType.friend,
+          Planet.jupiter: RelationshipType.friend,
+          Planet.venus: RelationshipType.enemy,
+          Planet.saturn: RelationshipType.enemy,
+          Planet.mercury: RelationshipType.neutral,
+        },
+        Planet.moon: {
+          Planet.sun: RelationshipType.friend,
+          Planet.mercury: RelationshipType.friend,
+          Planet.mars: RelationshipType.neutral,
+          Planet.jupiter: RelationshipType.neutral,
+          Planet.venus: RelationshipType.neutral,
+          Planet.saturn: RelationshipType.neutral,
+        },
+        Planet.mars: {
+          Planet.sun: RelationshipType.friend,
+          Planet.moon: RelationshipType.friend,
+          Planet.jupiter: RelationshipType.friend,
+          Planet.mercury: RelationshipType.enemy,
+          Planet.venus: RelationshipType.neutral,
+          Planet.saturn: RelationshipType.neutral,
+        },
+        Planet.mercury: {
+          Planet.sun: RelationshipType.friend,
+          Planet.venus: RelationshipType.friend,
+          Planet.moon: RelationshipType.enemy,
+          Planet.mars: RelationshipType.neutral,
+          Planet.jupiter: RelationshipType.neutral,
+          Planet.saturn: RelationshipType.neutral,
+        },
+        Planet.jupiter: {
+          Planet.sun: RelationshipType.friend,
+          Planet.moon: RelationshipType.friend,
+          Planet.mars: RelationshipType.friend,
+          Planet.mercury: RelationshipType.enemy,
+          Planet.venus: RelationshipType.enemy,
+          Planet.saturn: RelationshipType.neutral,
+        },
+        Planet.venus: {
+          Planet.mercury: RelationshipType.friend,
+          Planet.saturn: RelationshipType.friend,
+          Planet.sun: RelationshipType.enemy,
+          Planet.moon: RelationshipType.enemy,
+          Planet.mars: RelationshipType.neutral,
+          Planet.jupiter: RelationshipType.neutral,
+        },
+        Planet.saturn: {
+          Planet.mercury: RelationshipType.friend,
+          Planet.venus: RelationshipType.friend,
+          Planet.sun: RelationshipType.enemy,
+          Planet.moon: RelationshipType.enemy,
+          Planet.mars: RelationshipType.enemy,
+          Planet.jupiter: RelationshipType.neutral,
+        },
+        // Rahu acts like Saturn (per Narasimha Rao / BPHS Sambandha Adhyaya)
+        Planet.meanNode: {
+          Planet.mercury: RelationshipType.friend,
+          Planet.venus: RelationshipType.friend,
+          Planet.saturn: RelationshipType.friend,
+          Planet.sun: RelationshipType.enemy,
+          Planet.moon: RelationshipType.enemy,
+          Planet.mars: RelationshipType.enemy,
+          Planet.jupiter: RelationshipType.neutral,
+        },
+        // Ketu acts like Mars
+        Planet.ketu: {
+          Planet.sun: RelationshipType.friend,
+          Planet.moon: RelationshipType.friend,
+          Planet.jupiter: RelationshipType.friend,
+          Planet.mercury: RelationshipType.enemy,
+          Planet.venus: RelationshipType.neutral,
+          Planet.saturn: RelationshipType.neutral,
+          Planet.mars: RelationshipType.neutral,
+        },
+      };
 
   /// Calculates the compound relationship (Panchadha Maitri).
   static RelationshipType calculateCompound(
-      RelationshipType natural, RelationshipType temporary) {
-    if (natural == RelationshipType.friend) {
-      return temporary == RelationshipType.friend
-          ? RelationshipType.greatFriend
-          : RelationshipType.neutral;
-    } else if (natural == RelationshipType.enemy) {
-      return temporary == RelationshipType.friend
-          ? RelationshipType.neutral
-          : RelationshipType.greatEnemy;
-    } else {
-      // Neutral
-      return temporary == RelationshipType.friend
-          ? RelationshipType.friend
-          : RelationshipType.enemy;
+    RelationshipType natural,
+    RelationshipType temporary,
+  ) {
+    int score(RelationshipType r) {
+      switch (r) {
+        case RelationshipType.greatFriend:
+          return 2;
+        case RelationshipType.friend:
+          return 1;
+        case RelationshipType.neutral:
+          return 0;
+        case RelationshipType.enemy:
+          return -1;
+        case RelationshipType.greatEnemy:
+          return -2;
+      }
     }
+
+    final total = score(natural) + score(temporary);
+    if (total >= 2) return RelationshipType.greatFriend;
+    if (total == 1) return RelationshipType.friend;
+    if (total == 0) return RelationshipType.neutral;
+    if (total == -1) return RelationshipType.enemy;
+    return RelationshipType.greatEnemy;
   }
 
   /// Calculates temporary relationship (Tatkalika Maitri) based on positions.

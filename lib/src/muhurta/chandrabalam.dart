@@ -1,9 +1,6 @@
 /// Represents Chandrabalam (Moon strength) for each of the 12 Rashis.
 class ChandrabalamInfo {
-  const ChandrabalamInfo({
-    required this.moonRashiIndex,
-    required this.entries,
-  });
+  const ChandrabalamInfo({required this.moonRashiIndex, required this.entries});
 
   /// Moon's current Rashi index (0-11)
   final int moonRashiIndex;
@@ -38,4 +35,32 @@ enum ChandrabalamLevel {
 
   const ChandrabalamLevel(this.description);
   final String description;
+}
+
+/// A Nakshatra and its affected Pada range within a Rashi.
+class AshtamaChandraPadaRange {
+  const AshtamaChandraPadaRange({
+    required this.nakshatraNumber,
+    required this.nakshatraName,
+    required this.startPada,
+    required this.endPada,
+  });
+
+  final int nakshatraNumber;
+  final String nakshatraName;
+  final int startPada;
+  final int endPada;
+}
+
+/// Identifies the Rashi and Nakshatra Padas experiencing Ashtama Chandra (8th Moon).
+class AshtamaChandraInfo {
+  const AshtamaChandraInfo({
+    required this.moonRashiIndex,
+    required this.affectedRashiIndex,
+    required this.affectedPadas,
+  });
+
+  final int moonRashiIndex;
+  final int affectedRashiIndex;
+  final List<AshtamaChandraPadaRange> affectedPadas;
 }

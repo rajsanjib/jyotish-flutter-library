@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Kolkata
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install system dependencies (Swiss Ephemeris on Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libswe-dev || true
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze code
+        run: flutter analyze
+
+      - name: Provision Ephemeris test fixtures
+        run: |
+          mkdir -p ephe
+          curl -sfL -o ephe/seas_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/seas_18.se1
+          curl -sfL -o ephe/semo_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/semo_18.se1
+          curl -sfL -o ephe/sepl_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/sepl_18.se1
+
+      - name: Run unit tests
+        run: flutter test --no-pub
+
+  windows-tests:
+    runs-on: windows-latest
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build swisseph.dll from aloistr/swisseph
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/aloistr/swisseph.git _swisseph_src
+          $gcc = "C:\msys64\mingw64\bin\gcc.exe"
+          if (-not (Test-Path $gcc)) { $gcc = "gcc" }
+          & $gcc -shared -O2 -o swisseph.dll `
+            _swisseph_src/swecl.c `
+            _swisseph_src/swedate.c `
+            _swisseph_src/swehel.c `
+            _swisseph_src/swehouse.c `
+            _swisseph_src/swejpl.c `
+            _swisseph_src/swemmoon.c `
+            _swisseph_src/swemplan.c `
+            _swisseph_src/sweph.c `
+            _swisseph_src/swephlib.c -lm
+          Remove-Item -Recurse -Force _swisseph_src
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Provision Ephemeris test fixtures
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ephe | Out-Null
+          curl.exe -sfL -o ephe/seas_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/seas_18.se1
+          curl.exe -sfL -o ephe/semo_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/semo_18.se1
+          curl.exe -sfL -o ephe/sepl_18.se1 https://raw.githubusercontent.com/aloistr/swisseph/master/ephe/sepl_18.se1
+
+      - name: Run unit tests
+        run: flutter test --no-pub

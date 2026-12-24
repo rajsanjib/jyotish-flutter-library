@@ -84,8 +84,8 @@ class SadeSatiStatus {
     final intensity = phase == SadeSatiPhase.peak
         ? 'Peak intensity'
         : phase == SadeSatiPhase.rising
-            ? 'Beginning'
-            : 'Ending';
+        ? 'Beginning'
+        : 'Ending';
 
     return 'Sade Sati - $phaseName phase ($intensity)';
   }
@@ -97,10 +97,8 @@ class SadeSatiStatus {
     final moonSign = (natalMoonLongitude / 30).floor();
     final saturnSign = (transitSaturnLongitude / 30).floor();
 
-    // Calculate house from Moon
-    var house = (saturnSign - moonSign + 12) % 12;
-    if (house == 0) house = 12;
-
+    // Calculate house from Moon (1-12)
+    final house = ((saturnSign - moonSign) % 12 + 12) % 12 + 1;
     return house;
   }
 }
@@ -164,9 +162,8 @@ class DhaiyaStatus {
     final moonSign = (natalMoonLongitude / 30).floor();
     final saturnSign = (transitSaturnLongitude / 30).floor();
 
-    var house = (saturnSign - moonSign + 12) % 12;
-    if (house == 0) house = 12;
-
+    // Calculate house from Moon (1-12)
+    final house = ((saturnSign - moonSign) % 12 + 12) % 12 + 1;
     return house;
   }
 }
@@ -259,7 +256,7 @@ class PanchakStatus {
     'Shatabhisha',
     'Purva Bhadrapada',
     'Uttara Bhadrapada',
-    'Revati'
+    'Revati',
   ];
 }
 
@@ -330,4 +327,25 @@ class SaturnTransitConstants {
   static const double panchakStartLongitude = 300.0; // Middle of Dhanishta
   static const double panchakEndLongitude = 360.0; // End of Revati
   static const List<int> panchakNakshatras = [22, 23, 24, 25, 26, 27];
+}
+
+/// An entry in the lifetime (100-year) Sade Sati & Dhaiya (Panoti) table.
+class LifetimeSaturnTransitEntry {
+  const LifetimeSaturnTransitEntry({
+    required this.isSadeSati,
+    required this.saturnSignIndex,
+    required this.saturnSignName,
+    required this.houseFromMoon,
+    required this.phaseName,
+    required this.startDate,
+    required this.endDate,
+  });
+
+  final bool isSadeSati;
+  final int saturnSignIndex;
+  final String saturnSignName;
+  final int houseFromMoon;
+  final String phaseName; // 'Rising', 'Peak', 'Setting', or 'Chhoti Panoti'
+  final DateTime startDate;
+  final DateTime endDate;
 }
